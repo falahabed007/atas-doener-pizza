@@ -1754,7 +1754,7 @@ async function wachhundMelden(bestellungen) {
 // Beim Livegang je Standort den Tag eintragen, z. B. '2026-12-01T00:00:00+01:00'.
 // Sonst rutschen alle alten liegengebliebenen `pending` beim ersten Lauf auf
 // einmal in die Berichte.
-const AUTO_ANNAHME_AB = null;
+const AUTO_ANNAHME_AB = '2026-11-29T00:00:00+01:00';
 
 const autoAnnahmeSpeicher = {
   finde: (filter, { limit }) =>
@@ -2430,6 +2430,11 @@ function buildMonatsberichtPdf(doc, d) {
 
 // MONATSBERICHT (Cron – täglich 22:00, nur am letzten Tag des Monats)
 // ═══════════════════════════════════════════════════════════════════
+// Abed, 29.11.2026: Der automatische Monatsbericht geht vorerst nur an OWNER_EMAIL.
+// An Laden und Inhaber gibt Abed ihn selbst weiter. Auf true stellen, wenn der Server ihn
+// wieder von selbst an RESTAURANT_EMAIL und INHABER_EMAIL (mit INHABER_CC) schicken soll.
+// Der manuelle Endpunkt /api/admin/send-monthly bleibt davon unberuehrt.
+const MONATSBERICHT_AUTO_AN_LADEN = false;
 cron.schedule('0 22 * * *', async () => {
   const now = new Date();
   const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1);
@@ -2480,7 +2485,7 @@ cron.schedule('0 22 * * *', async () => {
     const versandt = [];
     const inhaberCc = (process.env.INHABER_CC || '').split(',').map(a => a.trim()).filter(Boolean);
     for (const [rolle, an, cc] of [['restaurant', process.env.RESTAURANT_EMAIL, []], ['inhaber', process.env.INHABER_EMAIL, inhaberCc]]) {
-      if (!an) continue;
+      if (!an || !MONATSBERICHT_AUTO_AN_LADEN) continue;
       const antwort = await getResend()?.emails.send({
         from: process.env.EMAIL_FROM || 'system@atas-doener-pizza.com',
         to:   an,
