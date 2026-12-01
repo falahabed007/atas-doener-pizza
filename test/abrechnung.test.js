@@ -2,7 +2,7 @@
 // Laeuft ohne Datenbank und ohne .env: npm test
 const test   = require('node:test');
 const assert = require('node:assert/strict');
-const { berichtAbrechnungMitUebertrag, einzugPerSepa, UEBERTRAG_ENDE } = require('../abrechnung');
+const { berichtAbrechnungMitUebertrag, einzugPerSepa, provisionFuer, UEBERTRAG_ENDE, PROVISION_AB } = require('../abrechnung');
 
 // ─── Wortgleiche Kopie der Rechnung aus server.js vor Direct Charges (Stand 4009645) ──
 // Die Konstanten kommen als Parameter, damit sich auch andere Werte pruefen lassen.
@@ -41,7 +41,8 @@ const alt  = alteAbrechnungMit(ATAS.sv, ATAS.grund, ATAS.domain);
 // offenPerSepa ist seit dem 01.12.2026 neu und betrifft nur den Wortlaut im Bericht, nicht die Rechnung.
 // Die alte Rechnung kannte das Feld nicht, darum wird es fuer den Vergleich abgenommen und unten eigens geprueft.
 const neu  = (orders, fix, uebertrag) => {
-  const { offenPerSepa, ...a } = berichtAbrechnungMitUebertrag(orders, fix, uebertrag, ATAS);
+  // provisionAb: null = ohne die Provision vom 01.11.2026; die hat unten eigene Tests
+  const { offenPerSepa, ...a } = berichtAbrechnungMitUebertrag(orders, fix, uebertrag, ATAS, { provisionAb: null });
   return a;
 };
 
@@ -102,7 +103,7 @@ test('ohne Direct: auch mit anderen Konstanten (Domain gesetzt) identisch', () =
   for (let i = 0; i < 200; i++) {
     const orders = bestellungen(r, Math.floor(r() * 80));
     const u = betrag(r);
-    const { offenPerSepa: _neu, ...n } = berichtAbrechnungMitUebertrag(orders, new Date(2026, 11, 1), u, fixAnders);
+    const { offenPerSepa: _neu, ...n } = berichtAbrechnungMitUebertrag(orders, new Date(2026, 11, 1), u, fixAnders, { provisionAb: null });
     delete n.nDirekt;
     assert.deepEqual(n, altAnders(orders, new Date(2026, 11, 1), u));
   }
@@ -282,4 +283,87 @@ test('Einzug per SEPA: das Feld steht am Ergebnis und aendert keine Zahl', () =>
   const { offenPerSepa: _c, uebertragMonat: _d, ...zahlenNov } = nov;
   assert.deepEqual(zahlenDez, zahlenNov);
   assert.ok(dez.offen > 0);   // nur Barumsatz: Grundgebuehr und Servicegebuehr bleiben offen
+});
+
+// ── Provision statt Grundgebuehr ab 01.11.2026 (Abed, 01.12.2026) ────────────
+// 10 % vom Umsatz aller Bestellungen ohne Servicegebuehr, hoechstens 150 € im Monat.
+
+// Die 13 Bestellungen aus dem Monatsbericht November 2026 (Betraege wie im PDF)
+const NOV_BAR    = [32.99, 26.99, 35.99, 24.49, 60.99, 22.99, 27.99];
+const NOV_ONLINE = [22.99, 17.99, 25.49, 37.49, 24.74, 23.99];
+const november = () => [
+  ...NOV_BAR.map((total, i)    => ({ payment: 'bar',    total, serviceFee: 0.99, createdAt: new Date(2026, 10, 1 + i, 18, 0) })),
+  ...NOV_ONLINE.map((total, i) => ({ payment: 'stripe', total, serviceFee: 0.99, createdAt: new Date(2026, 10, 1 + i, 19, 0) })),
+];
+const rund = n => Math.round(n * 100) / 100;
+
+test('Provision: November 2026 mit den echten Bestellungen', () => {
+  const a = berichtAbrechnungMitUebertrag(november(), new Date(2026, 10, 1), 37.82, ATAS);
+  assert.equal(rund(a.brutto), 385.12);
+  assert.equal(a.grund, 0);                 // keine Grundgebuehr mehr
+  assert.equal(a.provBasis, 372.25);        // 385,12 - 13 x 0,99
+  assert.equal(a.provision, 37.23);         // 10 %, halber Cent aufgerundet
+  assert.equal(a.provGedeckelt, false);
+  assert.equal(rund(a.svc), 12.87);
+  assert.equal(rund(a.fluevate), 50.10);    // statt 162,87 mit Grundgebuehr
+  assert.equal(rund(a.stripeGeb), 3.78);
+  assert.equal(a.ueberweisung, 60.99);      // 152,69 - 3,78 - 50,10 - 37,82 Uebertrag aus Oktober
+  assert.equal(a.offen, 0);
+});
+
+test('Provision: Oktober 2026 bleibt bei 150 € Grundgebuehr', () => {
+  const orders = november().map(o => ({ ...o, createdAt: new Date(2026, 9, 5, 18, 0) }));
+  const a = berichtAbrechnungMitUebertrag(orders, new Date(2026, 9, 1), 0, ATAS);
+  assert.equal(a.grund, 150);
+  assert.equal(a.provision, undefined);
+  assert.equal(rund(a.fluevate), 162.87);
+  assert.equal(PROVISION_AB.getTime(), new Date(2026, 10, 1).getTime());
+});
+
+test('Provision: hoechstens 150 € im Monat, Servicegebuehr kommt dazu', () => {
+  // 100 Bestellungen zu je 30,99 €: Basis 3.000,00 €, 10 % waeren 300 €
+  const orders = Array.from({ length: 100 }, (_, i) => ({ payment: i % 2 ? 'bar' : 'stripe', total: 30.99, serviceFee: 0.99, createdAt: new Date(2026, 11, 2, 18, 0) }));
+  const a = berichtAbrechnungMitUebertrag(orders, new Date(2026, 11, 1), 0, ATAS);
+  assert.equal(a.provBasis, 3000);
+  assert.equal(a.provision, 150);
+  assert.equal(a.provGedeckelt, true);
+  assert.equal(rund(a.fluevate), 249);      // 150 + 100 x 0,99
+  // genau an der Grenze: 1.500,00 € Basis -> 150,00 €, nicht gedeckelt
+  const grenze = provisionFuer(Array.from({ length: 50 }, () => ({ total: 30.99, serviceFee: 0.99 })), 0.99);
+  assert.deepEqual(grenze, { basis: 1500, betrag: 150, gedeckelt: false });
+});
+
+test('Provision: Bestellungen auf dem eigenen Stripe-Konto zaehlen zur Basis', () => {
+  const orders = [
+    { payment: 'bar',    total: 20.99, serviceFee: 0.99, createdAt: new Date(2026, 11, 3, 18, 0) },
+    { payment: 'stripe', total: 40.99, serviceFee: 0.99, createdAt: new Date(2026, 11, 3, 19, 0), stripeAccount: 'acct_laden', stripeGebuehrCent: 86 },
+  ];
+  const a = berichtAbrechnungMitUebertrag(orders, new Date(2026, 11, 1), 0, ATAS);
+  assert.equal(a.nDirekt, 1);
+  assert.equal(a.provBasis, 60);
+  assert.equal(a.provision, 6);
+  // Im alten Teil steht nur die Bar-Bestellung; offen = Provision + ihre Servicegebuehr
+  assert.equal(a.offen, 6.99);
+  assert.equal(a.offenPerSepa, true);
+  assert.equal(a.svcDirekt, 0.99);
+});
+
+test('Provision: Wochenbericht rechnet die Woche, Stichtag an der juengsten Bestellung', () => {
+  const woche = (monat, tag) => [{ payment: 'bar', total: 50.99, serviceFee: 0.99, createdAt: new Date(2026, monat, tag, 18, 0) }];
+  const okt = berichtAbrechnungMitUebertrag(woche(9, 20), false, 0, ATAS);
+  assert.equal(okt.provision, undefined);
+  assert.equal(okt.grund, 0);               // Grundgebuehr stand nie im Wochenbericht
+  const nov = berichtAbrechnungMitUebertrag(woche(10, 20), false, 0, ATAS);
+  assert.equal(nov.provision, 5);
+  assert.equal(rund(nov.fluevate), 5.99);
+  // ohne Bestellungen zaehlt der heutige Tag, und es faellt nichts an
+  const leer = berichtAbrechnungMitUebertrag([], false, 0, ATAS, { jetzt: new Date(2026, 11, 7) });
+  assert.equal(leer.provision, 0);
+  assert.equal(leer.fluevate, 0);
+});
+
+test('Provision: fehlende oder krumme Werte fuehren nie zu einer negativen Basis', () => {
+  const p = provisionFuer([{ total: 0.5, serviceFee: 0.99 }, { serviceFee: 0.99 }, { total: 10 }, { total: 10.005, serviceFee: 0 }], 0.99);
+  assert.equal(p.basis, rund(0 + 0 + (10 - 0.99) + (10.01 - 0.99)));
+  assert.ok(p.betrag >= 0);
 });

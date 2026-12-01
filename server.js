@@ -1945,7 +1945,7 @@ const PDF_PW = 595;
 const PDF_FT = 790; // Unterkante fuer Tabellenzeilen. Der Textbereich endet bei page.height-50 = 791,9;
                     // reicht eine Zeile darueber, bricht pdfkit selbst um und jede Zelle landet auf eigener Seite.
 const PDF_SV = 0.99;
-const PDF_BASE = 150; // monatliche Grundgebuehr (Abed, 01.11.2026; vorher 0), separat ueber Lexware
+const PDF_BASE = 150; // monatliche Grundgebuehr, gilt nur noch fuer Oktober 2026: seit 01.11.2026 stattdessen 10 % Provision, hoechstens 150 € (abrechnung.js)
 const PDF_DOMAIN = 0; // monatliche Domain-Kosten, separat ueber Lexware (Abed, 01.11.2026)
 const pdfFmt = n => n.toFixed(2).replace('.', ',') + ' €';
 
@@ -2094,6 +2094,8 @@ function pdfStornoliste(doc, alle) {
 // Die Rechnung selbst steht in abrechnung.js (mit Tests): fuer alle Bestellungen ausser Direct Charges
 // unveraendert, Direct-Bestellungen getrennt (a.nDirekt, a.umsatzDirekt, a.stripeGebDirekt, a.svcDirekt).
 // Der Uebertrag wirkt nur auf den alten Teil, Direct-Umsatz laeuft nicht ueber FlueVate.
+// Seit 01.11.2026 statt der Grundgebuehr 10 % Provision vom Umsatz ohne Servicegebuehr, hoechstens 150 € im Monat
+// (a.provision, a.provBasis, a.provGedeckelt); sie steht anders als die Grundgebuehr auch im Wochenbericht.
 function berichtAbrechnung(orders, mitFixkosten, uebertrag = 0) {
   return berichtAbrechnungMitUebertrag(orders, mitFixkosten, uebertrag, { sv: PDF_SV, grund: PDF_BASE, domain: PDF_DOMAIN });
 }
@@ -2120,6 +2122,7 @@ function pdfAbrechnung(doc, a) {
   zeile('Gesamtumsatz', pdfFmt(a.brutto), true);
   block('GEBÜHREN FLUEVATE');
   if (a.grund)  zeile('Grundgebühr (monatlich)', pdfFmt(a.grund));
+  if (a.provision) zeile(provisionText(a), pdfFmt(a.provision));
   if (a.domain) zeile('Domain (monatlich)', pdfFmt(a.domain));
   zeile(`Servicegebühr  (${svcText(a.n, a.svc)})`, pdfFmt(a.svc));
   zeile('Gebühren FlueVate gesamt', pdfFmt(a.fluevate), true);
@@ -2171,11 +2174,13 @@ function direktHinweis(a) {
     + (k ? ` Bei ${k === 1 ? 'einer Zahlung' : k + ' Zahlungen'} ist die Stripe-Gebühr noch nicht bekannt. Sie fehlt in den Summen.` : '');
 }
 
+// "Provision  (10 % von 372,25 €)", bei erreichter Monatsgrenze mit dem Hinweis darauf
+const provisionText = a => `Provision  (10 % von ${pdfFmt(a.provBasis)} Umsatz ohne Servicegebühr${a.provGedeckelt ? ', begrenzt auf 150,00 € im Monat' : ''})`;
 // Dieselben Zahlen fuer die Mail an Inhaber (Tabellenzeilen) und an Abed (Fliesstext)
 function abrechnungMailZeilen(a) {
   const eur = n => n.toFixed(2).replace('.', ',') + ' €';
   const td = 'style="padding:8px"', tdr = 'style="padding:8px;text-align:right"';
-  const teile = [a.grund && 'Grundgebühr', a.domain && 'Domain', `Servicegebühr ${a.n} Bestellungen`].filter(Boolean).join(', ');
+  const teile = [a.grund && 'Grundgebühr', a.provision && 'Provision 10 %', a.domain && 'Domain', `Servicegebühr ${a.n} Bestellungen`].filter(Boolean).join(', ');
   return `<tr><td ${td}>Gesamtumsatz (Brutto)</td><td ${tdr}>${eur(a.brutto)}</td></tr>`
     + `<tr style="background:#f5f5f5"><td ${td}>Gebühren FlueVate (${teile})</td><td ${tdr}>${eur(a.fluevate)}</td></tr>`
     + (a.nOnline ? `<tr><td ${td}>Stripe-Gebühr (${a.nOnline} Online-Zahlungen)</td><td ${tdr}>${eur(a.stripeGeb)}</td></tr>` : '')
@@ -2193,7 +2198,9 @@ function abrechnungMailZeilen(a) {
 }
 function abrechnungOwnerText(a) {
   const eur = n => n.toFixed(2).replace('.', ',') + ' €';
-  const teile = [a.grund && `Grundgebühr ${eur(a.grund)}`, a.domain && `Domain ${eur(a.domain)}`,
+  const teile = [a.grund && `Grundgebühr ${eur(a.grund)}`,
+    a.provision && `Provision ${eur(a.provision)} (10 % von ${eur(a.provBasis)}${a.provGedeckelt ? ', begrenzt auf 150,00 €' : ''})`,
+    a.domain && `Domain ${eur(a.domain)}`,
     `Servicegebühr ${eur(a.svc)} (${a.n} Bestellungen)`].filter(Boolean).join(', ');
   return `<b>Gebühren FlueVate:</b> ${eur(a.fluevate)} (${teile})`
     + (a.nOnline ? `<br><b>Stripe-Gebühr:</b> ${eur(a.stripeGeb)} (${a.nOnline} Online-Zahlungen)` : '')
