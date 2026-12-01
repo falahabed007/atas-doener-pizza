@@ -28,6 +28,8 @@ function getStripe() {
 // Ohne diese Variable bleibt alles wie bisher. Erklaerung in stripe-direkt.js.
 const stripeDirekt = require('./stripe-direkt');
 const Abrechnung   = require('./abrechnung');
+const Ust          = require('./umsatzsteuer');
+const UstPdf       = require('./ust-pdf');
 
 // ─── PayPal (REST v2, lazy) ──────────────────────────────────────
 // Unabhängig von Stripe: eigene ENV-Keys, eigene Endpunkte.
@@ -2545,6 +2547,69 @@ function buildMonatsberichtPdf(doc, d) {
 }
 
 
+// ── Monatsbericht: PDF mit Umsatzsteuer-Seiten und CSV fuer den Steuerberater ──
+// Gemeinsam fuer Zeitjob und /api/admin/send-monthly. Die Umsatzsteuer rechnet umsatzsteuer.js ueber genau die
+// Bestellungen des Berichts, mit der Kartentabelle ust-karte.json. umsatzsteuer.js und ust-pdf.js sind an allen
+// Standorten Byte fuer Byte gleich (Werkzeug berichte-nachbauen/ust, Pruefung dort mit gleichstand.js), nur
+// ust-karte.json ist je Laden verschieden. Die Umsatzsteuer-Seiten (A4 quer) stehen am Ende des PDF, hinter der
+// Bar-Uebersicht; die CSV ist der zweite Anhang. Scheitert die Steuerrechnung, geht der Bericht ohne
+// Umsatzsteuer-Seiten und ohne CSV raus, und ustFehler steht deutlich in der Mail an OWNER_EMAIL.
+const UST_KARTE_FILE = path.join(__dirname, 'ust-karte.json');
+const htmlText = t => String(t == null ? '' : t)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const csvDateiname = monat => 'Umsaetze_' + String(monat)
+  .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue')
+  .replace(/ß/g, 'ss').trim().replace(/\s+/g, '_').replace(/[^A-Za-z0-9_-]/g, '') + '.csv';
+
+async function monatsberichtErstellen(d, mStart) {
+  const pdfName = `${d.monat.replace(' ','_')}_ATAS_Monatsbericht.pdf`;
+  let ust = null, csv = null, ustFehler = null, monatsPdf = null;
+  try {
+    const tabelle = JSON.parse(fs.readFileSync(UST_KARTE_FILE, 'utf8'));
+    ust = Ust.auswerten(d.orders, Ust.karteBauen(tabelle));
+    csv = Buffer.from(Ust.csvUmsaetze(ust), 'utf8');
+    const ustOpt = { laden: tabelle.laden, monat: `${mStart.getFullYear()}-${String(mStart.getMonth() + 1).padStart(2, '0')}` };
+    monatsPdf = await generatePdf(doc => {
+      buildMonatsberichtPdf(doc, d);
+      UstPdf.zeichnen(doc, ust, ustOpt);
+    });
+  } catch (e) {
+    console.error('Monatsbericht: Umsatzsteuer nicht berechnet, Bericht geht ohne Umsatzsteuer-Seiten raus:', e);
+    ustFehler = e; ust = null; csv = null;
+    monatsPdf = await generatePdf(doc => buildMonatsberichtPdf(doc, d));
+  }
+  const csvName = csvDateiname(d.monat);
+  const anhaenge = [{ filename: pdfName, content: monatsPdf.toString('base64') }];
+  if (csv) anhaenge.push({ filename: csvName, content: csv.toString('base64') });
+  return { monatsPdf, anhaenge, ust, csvName: csv ? csvName : null, ustFehler };
+}
+
+// Hinweis im Mailtext an Laden und Inhaber: was anhaengt
+function monatsberichtAnhangText(r, mitBar) {
+  return 'Anbei der Monatsbericht mit Bestellliste'
+    + (r.ust ? ', Umsatzsteuer je Bestellung' : '')
+    + (mitBar ? ', Bar-Übersicht' : '')
+    + (r.csvName ? ` und die Umsatzliste für den Steuerberater (${r.csvName})` : '') + '.';
+}
+
+// Absatz fuer die Mail an OWNER_EMAIL: Umsatzsteuer-Summen und unklare Positionen, oder deutlich der Fehler
+function monatsberichtUstOwnerText(r) {
+  const p = 'font-family:Arial,sans-serif;color:#555';
+  if (r.ustFehler) {
+    return `<p style="font-family:Arial,sans-serif;color:#b00020;border:2px solid #b00020;padding:10px">`
+      + `<b>ACHTUNG: Die Umsatzsteuer konnte nicht berechnet werden.</b> Der Monatsbericht ging deshalb OHNE `
+      + `Umsatzsteuer-Seiten und OHNE Umsatzliste (CSV) raus. Fehler: ${htmlText(r.ustFehler.message)}</p>`;
+  }
+  const s = r.ust.summe;
+  const saetze = s.nachSatz.map(x => `${x.satz} %: ${Abrechnung.fmt(x.brutto)} brutto, ${Abrechnung.fmt(x.ust)} USt`).join(' · ');
+  let t = `<b>Umsatzsteuer (${s.anzahl} Bestellungen):</b> ${saetze || 'keine Bestellungen'}`;
+  if (s.unklar.length) {
+    t += `<br><b style="color:#b00020">Nicht eindeutig zugeordnet, als Speise mit dem ermäßigten Satz gerechnet – bitte prüfen:</b> `
+      + [...new Set(s.unklar.map(u => `Nr. ${htmlText(u.orderNum)} „${htmlText(u.name)}“`))].join(', ');
+  }
+  return `<p style="${p}">${t}</p>`;
+}
+
 
 // MONATSBERICHT (Cron – täglich 22:00, nur am letzten Tag des Monats)
 // ═══════════════════════════════════════════════════════════════════
@@ -2591,11 +2656,11 @@ cron.schedule('0 22 * * *', async () => {
     });
     const weekRows = Object.entries(weeksMap).sort((a, b) => +a[0] - +b[0]);
 
-    // ── PDF: Monatsbericht (Kennzahlen + Bestellliste + Bar-Übersicht) ─────
-    const monatsPdf = await generatePdf(doc => buildMonatsberichtPdf(doc, {
+    // ── PDF: Monatsbericht (Kennzahlen + Bestellliste + Bar-Übersicht + Umsatzsteuer) und CSV ─────
+    const r = await monatsberichtErstellen({
       monat, vonBis, orders, brutto, svcFees, auszahlung, abrechnung: a,
       barOrdersM, barSvcM, barNettoM, barBetragM, weekRows, stornos,
-    }));
+    }, mStart);
 
     // ── E-Mail: Restaurant + Inhaber ───────────────────────────────────────────
     // INHABER_EMAIL bekommt nur den Monatsbericht, INHABER_CC (z.B. Steuerberater,
@@ -2619,10 +2684,10 @@ cron.schedule('0 22 * * *', async () => {
       <tr style="background:#f5f5f5"><td style="padding:8px">Bestellungen gesamt</td><td style="padding:8px;text-align:right"><b>${orders.length}</b></td></tr>
       ${abrechnungMailZeilen(a)}
     </table>
-    <p style="font-size:11px;color:#aaa;margin-top:8px">Anbei der Monatsbericht mit Bestellliste${barOrdersM.length > 0 ? ' und Bar-Übersicht' : ''}.</p>
+    <p style="font-size:11px;color:#aaa;margin-top:8px">${monatsberichtAnhangText(r, barOrdersM.length > 0)}</p>
   </div>
 </div>`,
-        attachments: [{ filename: `${monat.replace(' ','_')}_ATAS_Monatsbericht.pdf`, content: monatsPdf.toString('base64') }],
+        attachments: r.anhaenge,
       });
       if (!antwort || antwort.error) console.error(`Monatsbericht an ${rolle} nicht versendet:`, antwort?.error || 'kein RESEND_API_KEY');
       else versandt.push(rolle + (cc.length ? ` (cc ${cc.length})` : ''));
@@ -2635,10 +2700,10 @@ cron.schedule('0 22 * * *', async () => {
         to: process.env.OWNER_EMAIL,
         subject: `📅 Monatsbericht ${monat} · ATAS Döner & Pizza`,
         html: `<p style="font-family:Arial,sans-serif;color:#555">Anbei der Monatsbericht <b>${monat}</b> für ATAS Döner & Pizza.</p>
-               <p style="font-family:Arial,sans-serif;color:#555"><b>Zeitraum:</b> ${vonBis}<br>${abrechnungOwnerText(a)}</p>`,
-        attachments: [
-          { filename: `${monat.replace(' ','_')}_ATAS_Monatsbericht.pdf`, content: monatsPdf.toString('base64') },
-        ],
+               ${r.ustFehler ? monatsberichtUstOwnerText(r) : ''}
+               <p style="font-family:Arial,sans-serif;color:#555"><b>Zeitraum:</b> ${vonBis}<br>${abrechnungOwnerText(a)}</p>
+               ${r.ustFehler ? '' : monatsberichtUstOwnerText(r)}`,
+        attachments: r.anhaenge,
       });
       if (!antwort || antwort.error) console.error('Monatsbericht an owner nicht versendet:', antwort?.error || 'kein RESEND_API_KEY');
       else versandt.push('owner');
@@ -2718,10 +2783,11 @@ app.post('/api/admin/send-monthly', auth, async (req, res) => {
     orders.forEach(o => { const kw2=getWeekNum(new Date(o.createdAt)); if(!weeksMap[kw2])weeksMap[kw2]={n:0,brutto:0}; weeksMap[kw2].n++; weeksMap[kw2].brutto+=o.total||0; });
     const weekRows = Object.entries(weeksMap).sort((a,b)=>+a[0]-+b[0]);
 
-    const monatsPdf = await generatePdf(doc => buildMonatsberichtPdf(doc, {
+    const r = await monatsberichtErstellen({
       monat, vonBis, orders, brutto, svcFees, auszahlung, abrechnung: a,
       barOrdersM, barSvcM, barNettoM, barBetragM, weekRows, stornos,
-    }));
+    }, mStart);
+    const monatsPdf = r.monatsPdf;
 
     // ?nur=restaurant|inhaber|owner: Probelauf an nur eine Rolle
     const nur = req.query.nur;
@@ -2736,8 +2802,8 @@ app.post('/api/admin/send-monthly', auth, async (req, res) => {
         to:   an,
         ...(cc.length ? { cc } : {}),
         subject: `📅 Monatsbericht ${monat} · ATAS Döner & Pizza`,
-        html: `<p style="font-family:Arial,sans-serif">Monatsbericht für <b>${monat}</b>.<br>${orders.length} Bestellungen</p><table style="width:100%;max-width:560px;border-collapse:collapse;font-family:Arial,sans-serif;font-size:13px">${abrechnungMailZeilen(a)}</table>`,
-        attachments: [{ filename: `${monat.replace(' ','_')}_ATAS_Monatsbericht.pdf`, content: monatsPdf.toString('base64') }],
+        html: `<p style="font-family:Arial,sans-serif">Monatsbericht für <b>${monat}</b>.<br>${orders.length} Bestellungen</p><table style="width:100%;max-width:560px;border-collapse:collapse;font-family:Arial,sans-serif;font-size:13px">${abrechnungMailZeilen(a)}</table><p style="font-family:Arial,sans-serif;font-size:11px;color:#aaa">${monatsberichtAnhangText(r, barOrdersM.length > 0)}</p>`,
+        attachments: r.anhaenge,
       });
       if (!antwort || antwort.error) console.error(`Monatsbericht an ${rolle} nicht versendet:`, antwort?.error || 'kein RESEND_API_KEY');
       else versandt.push(rolle + (cc.length ? ` (cc ${cc.length})` : ''));
@@ -2748,10 +2814,10 @@ app.post('/api/admin/send-monthly', auth, async (req, res) => {
         to: process.env.OWNER_EMAIL,
         subject: `📅 Monatsbericht ${monat} · ATAS Döner & Pizza`,
         html: `<p style="font-family:Arial,sans-serif;color:#555">Manuell ausgelöst: Monatsbericht <b>${monat}</b>.</p>
-               <p style="font-family:Arial,sans-serif;color:#555"><b>Zeitraum:</b> ${vonBis}<br>${abrechnungOwnerText(a)}</p>`,
-        attachments: [
-          { filename: `${monat.replace(' ','_')}_ATAS_Monatsbericht.pdf`, content: monatsPdf.toString('base64') },
-        ],
+               ${r.ustFehler ? monatsberichtUstOwnerText(r) : ''}
+               <p style="font-family:Arial,sans-serif;color:#555"><b>Zeitraum:</b> ${vonBis}<br>${abrechnungOwnerText(a)}</p>
+               ${r.ustFehler ? '' : monatsberichtUstOwnerText(r)}`,
+        attachments: r.anhaenge,
       });
       if (!antwort || antwort.error) console.error('Monatsbericht an owner nicht versendet:', antwort?.error || 'kein RESEND_API_KEY');
       else versandt.push('owner');
@@ -2760,6 +2826,8 @@ app.post('/api/admin/send-monthly', auth, async (req, res) => {
     res.json({
       success: true, monat, orders: orders.length,
       empfaenger: versandt,
+      umsatzsteuer: r.ustFehler ? { fehler: r.ustFehler.message }
+                  : { csv: r.csvName, unklar: r.ust.summe.unklar.map(u => ({ orderNum: u.orderNum, name: u.name })) },
       // Nur Ja/Nein, nie die Werte selbst - sagt genau, welche Variable fehlt.
       konfig: {
         RESEND_API_KEY:   !!process.env.RESEND_API_KEY,
