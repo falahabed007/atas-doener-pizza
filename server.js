@@ -27,7 +27,7 @@ function getStripe() {
 // Direct Charges auf dem eigenen Stripe-Konto des Ladens (STRIPE_DIREKT_KONTO).
 // Ohne diese Variable bleibt alles wie bisher. Erklaerung in stripe-direkt.js.
 const stripeDirekt = require('./stripe-direkt');
-const { berichtAbrechnungMitUebertrag } = require('./abrechnung');
+const { berichtAbrechnungMitUebertrag, UEBERTRAG_ENDE } = require('./abrechnung');
 
 // ─── PayPal (REST v2, lazy) ──────────────────────────────────────
 // Unabhängig von Stripe: eigene ENV-Keys, eigene Endpunkte.
@@ -2129,7 +2129,8 @@ function pdfAbrechnung(doc, a) {
   zeile('Gebühren FlueVate', minus(a.fluevate));
   if (a.uebertrag) zeile(`Übertrag aus ${a.uebertragMonat}  (offener Betrag)`, minus(a.uebertrag));
   zeile('Überweisung an Sie', pdfFmt(a.ueberweisung), true);
-  if (a.offen) zeile('Offener Betrag  (wird mit der nächsten Auszahlung verrechnet)', pdfFmt(a.offen), true);
+  if (a.offen) zeile(a.offenPerSepa ? 'Offener Betrag  (wird per Rechnung und SEPA-Lastschrift eingezogen)'
+                                    : 'Offener Betrag  (wird mit der nächsten Auszahlung verrechnet)', pdfFmt(a.offen), true);
   if (a.nDirekt) {
     // Direct Charges: das Geld liegt schon beim Laden, FlueVate behaelt nichts ein
     if (doc.y > PDF_FT - 190) { doc.addPage(); doc.y = PDF_M; }
@@ -2180,7 +2181,7 @@ function abrechnungMailZeilen(a) {
     + (a.nOnline ? `<tr><td ${td}>Stripe-Gebühr (${a.nOnline} Online-Zahlungen)</td><td ${tdr}>${eur(a.stripeGeb)}</td></tr>` : '')
     + (a.uebertrag ? `<tr><td ${td}>Übertrag aus ${a.uebertragMonat} (offener Betrag, wird abgezogen)</td><td ${tdr}>${eur(a.uebertrag)}</td></tr>` : '')
     + `<tr style="background:#f5f5f5"><td ${td}><b>Überweisung an Sie über Stripe</b> (Online-Umsatz abzüglich Gebühren)</td><td ${tdr}><b>${eur(a.ueberweisung)}</b></td></tr>`
-    + (a.offen ? `<tr><td ${td}><b>Offener Betrag</b> (wird mit der nächsten Auszahlung verrechnet)</td><td ${tdr}><b>${eur(a.offen)}</b></td></tr>` : '')
+    + (a.offen ? `<tr><td ${td}><b>Offener Betrag</b> (${a.offenPerSepa ? 'wird per Rechnung und SEPA-Lastschrift eingezogen' : 'wird mit der nächsten Auszahlung verrechnet'})</td><td ${tdr}><b>${eur(a.offen)}</b></td></tr>` : '')
     + (a.nDirekt
       ? `<tr><td ${td}><b>Online-Umsatz auf Ihrem eigenen Stripe-Konto</b> (${a.nDirekt} Bestellungen)</td><td ${tdr}><b>${eur(a.umsatzDirekt)}</b></td></tr>`
       + `<tr style="background:#f5f5f5"><td ${td}>${stripeGebDirektText(a).replace('  (', ' (')}</td><td ${tdr}>${a.nStripeGebUnbekannt === a.nDirekt ? 'noch nicht bekannt' : eur(a.stripeGebDirekt)}</td></tr>`
@@ -2198,7 +2199,7 @@ function abrechnungOwnerText(a) {
     + (a.nOnline ? `<br><b>Stripe-Gebühr:</b> ${eur(a.stripeGeb)} (${a.nOnline} Online-Zahlungen)` : '')
     + (a.uebertrag ? `<br><b>Übertrag aus ${a.uebertragMonat}:</b> ${eur(a.uebertrag)} (abgezogen)` : '')
     + `<br><b>Überweisung an den Laden:</b> ${eur(a.ueberweisung)}`
-    + (a.offen ? `<br><b>Offener Betrag (in den nächsten Monat übertragen):</b> ${eur(a.offen)}` : '')
+    + (a.offen ? `<br><b>Offener Betrag (${a.offenPerSepa ? 'per Rechnung und SEPA einziehen' : 'in den nächsten Monat übertragen'}):</b> ${eur(a.offen)}` : '')
     + (a.nDirekt ? `<br><b>Eigenes Stripe-Konto des Ladens:</b> ${eur(a.umsatzDirekt)} (${a.nDirekt} Zahlungen), `
       + `Stripe-Gebühren ${eur(a.stripeGebDirekt)}${a.nStripeGebUnbekannt ? `, bei ${a.nStripeGebUnbekannt} noch unbekannt` : ''}`
       + `<br><b>Servicegebühr per SEPA einziehen:</b> ${eur(a.svcDirekt)} (${a.nDirekt} Bestellungen)` : '');
@@ -2544,7 +2545,10 @@ function getWeekNum(d) {
 // Offener Betrag der Vormonate, der in den Monat ab mStart uebertragen wird. Gerechnet ab Oktober 2026 mit
 // demselben Statusfilter wie der Monatsbericht; jeder Monat traegt seinen eigenen Uebertrag weiter.
 const UEBERTRAG_AB = new Date(2026, 9, 1);
+// Ab Dezember 2026 gibt es keinen Uebertrag mehr (UEBERTRAG_ENDE in abrechnung.js): Der Stand bis 30.11.2026 wird
+// mit dem Guthaben auf dem alten Stripe-Konto verrechnet, danach kommt der Einzug per Rechnung und SEPA-Lastschrift.
 async function uebertragFuer(mStart) {
+  if (mStart >= UEBERTRAG_ENDE) return 0;
   let uebertrag = 0;
   for (let m = new Date(UEBERTRAG_AB); m < mStart; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
     const ende = new Date(m.getFullYear(), m.getMonth() + 1, 0, 23, 59, 59, 999);

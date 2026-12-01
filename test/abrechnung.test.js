@@ -2,7 +2,7 @@
 // Laeuft ohne Datenbank und ohne .env: npm test
 const test   = require('node:test');
 const assert = require('node:assert/strict');
-const { berichtAbrechnungMitUebertrag } = require('../abrechnung');
+const { berichtAbrechnungMitUebertrag, einzugPerSepa, UEBERTRAG_ENDE } = require('../abrechnung');
 
 // ─── Wortgleiche Kopie der Rechnung aus server.js vor Direct Charges (Stand 4009645) ──
 // Die Konstanten kommen als Parameter, damit sich auch andere Werte pruefen lassen.
@@ -38,7 +38,12 @@ return berichtAbrechnung;
 // Werte wie in server.js (PDF_SV, PDF_BASE, PDF_DOMAIN)
 const ATAS = { sv: 0.99, grund: 150, domain: 0 };
 const alt  = alteAbrechnungMit(ATAS.sv, ATAS.grund, ATAS.domain);
-const neu  = (orders, fix, uebertrag) => berichtAbrechnungMitUebertrag(orders, fix, uebertrag, ATAS);
+// offenPerSepa ist seit dem 01.12.2026 neu und betrifft nur den Wortlaut im Bericht, nicht die Rechnung.
+// Die alte Rechnung kannte das Feld nicht, darum wird es fuer den Vergleich abgenommen und unten eigens geprueft.
+const neu  = (orders, fix, uebertrag) => {
+  const { offenPerSepa, ...a } = berichtAbrechnungMitUebertrag(orders, fix, uebertrag, ATAS);
+  return a;
+};
 
 // Deterministischer Zufall, damit ein Fehlschlag reproduzierbar ist
 function zufall(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
@@ -97,7 +102,7 @@ test('ohne Direct: auch mit anderen Konstanten (Domain gesetzt) identisch', () =
   for (let i = 0; i < 200; i++) {
     const orders = bestellungen(r, Math.floor(r() * 80));
     const u = betrag(r);
-    const n = berichtAbrechnungMitUebertrag(orders, new Date(2026, 11, 1), u, fixAnders);
+    const { offenPerSepa: _neu, ...n } = berichtAbrechnungMitUebertrag(orders, new Date(2026, 11, 1), u, fixAnders);
     delete n.nDirekt;
     assert.deepEqual(n, altAnders(orders, new Date(2026, 11, 1), u));
   }
@@ -245,4 +250,36 @@ test('Beispiel von Hand: Ueberweisung bleibt gleich, wenn Direct-Umsatz dazukomm
   assert.equal(mit.umsatzDirekt, 50);
   assert.equal(mit.verbleibtDirekt, 49);
   assert.equal(mit.svcDirekt, 0.99);
+});
+
+// ── Ende des Uebertrags ab Dezember 2026 (Abed, 01.12.2026) ──────────────────
+
+test('Einzug per SEPA: Monatsbericht entscheidet am Monatsersten', () => {
+  assert.equal(einzugPerSepa([], new Date(2026, 9, 1)), false);    // Oktober
+  assert.equal(einzugPerSepa([], new Date(2026, 10, 1)), false);   // November
+  assert.equal(einzugPerSepa([], new Date(2026, 11, 1)), true);    // Dezember
+  assert.equal(einzugPerSepa([], new Date(2027, 0, 1)), true);     // Januar
+  assert.equal(UEBERTRAG_ENDE.getTime(), new Date(2026, 11, 1).getTime());
+});
+
+test('Einzug per SEPA: Wochenbericht entscheidet an der juengsten Bestellung', () => {
+  const am = (j, m, t) => ({ createdAt: new Date(j, m, t, 18, 0) });
+  assert.equal(einzugPerSepa([am(2026, 10, 24), am(2026, 10, 29)], false), false);   // Woche ganz im November
+  assert.equal(einzugPerSepa([am(2026, 10, 30), am(2026, 11, 2)], false), true);     // Woche ueber den Monatswechsel
+  assert.equal(einzugPerSepa([am(2026, 11, 8)], true), true);
+  // ohne Bestellungen zaehlt der heutige Tag
+  assert.equal(einzugPerSepa([], false, new Date(2026, 10, 30, 23, 0)), false);
+  assert.equal(einzugPerSepa([], false, new Date(2026, 11, 1, 0, 0)), true);
+});
+
+test('Einzug per SEPA: das Feld steht am Ergebnis und aendert keine Zahl', () => {
+  const orders = [{ payment: 'bar', total: 20, serviceFee: 0.99, createdAt: new Date(2026, 11, 3, 18, 0) }];
+  const dez = berichtAbrechnungMitUebertrag(orders, new Date(2026, 11, 1), 0, ATAS);
+  const nov = berichtAbrechnungMitUebertrag(orders, new Date(2026, 10, 1), 0, ATAS);
+  assert.equal(dez.offenPerSepa, true);
+  assert.equal(nov.offenPerSepa, false);
+  const { offenPerSepa: _a, uebertragMonat: _b, ...zahlenDez } = dez;
+  const { offenPerSepa: _c, uebertragMonat: _d, ...zahlenNov } = nov;
+  assert.deepEqual(zahlenDez, zahlenNov);
+  assert.ok(dez.offen > 0);   // nur Barumsatz: Grundgebuehr und Servicegebuehr bleiben offen
 });
