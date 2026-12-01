@@ -66,11 +66,13 @@ test('Server-Felder lassen sich nicht von außen setzen', () => {
     _id: '000000000000000000000001', id: 'x', orderNum: 1, statusToken: 'geraten',
     userId: '000000000000000000000002', cancelReason: 'x', nachgeholt: true,
     stripeSessionId: 'cs_x', stripePaymentIntentId: 'pi_x', paypalOrderId: 'p', paypalCaptureId: 'c',
+    stripeAccount: 'acct_fremd', stripeGebuehrCent: 0,
     createdAt: '2020-01-01', updatedAt: '2020-01-01',
   };
   const { felder } = webBestellungAusRequest(angriff);
   for (const f of ['_id', 'id', 'orderNum', 'statusToken', 'userId', 'cancelReason', 'nachgeholt',
                    'stripeSessionId', 'stripePaymentIntentId', 'paypalOrderId', 'paypalCaptureId',
+                   'stripeAccount', 'stripeGebuehrCent',
                    'createdAt', 'updatedAt']) {
     assert.equal(f in felder, false, f);
   }

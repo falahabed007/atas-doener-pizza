@@ -26,6 +26,8 @@ const GESPERRTE_FELDER = [
   'orderNum', 'status', 'paymentStatus', 'source', 'statusToken', 'userId',
   'prepTime', 'cancelReason', 'nachgeholt',
   'stripeSessionId', 'stripePaymentIntentId', 'paypalOrderId', 'paypalCaptureId',
+  // Stripe Direct Charges: Konto und echte Gebuehr setzt nur der Server
+  'stripeAccount', 'stripeGebuehrCent',
   // rechnet die Route selbst
   'total', 'discount', 'coupon',
 ];

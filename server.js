@@ -24,6 +24,11 @@ function getStripe() {
   return Stripe(key);
 }
 
+// Direct Charges auf dem eigenen Stripe-Konto des Ladens (STRIPE_DIREKT_KONTO).
+// Ohne diese Variable bleibt alles wie bisher. Erklaerung in stripe-direkt.js.
+const stripeDirekt = require('./stripe-direkt');
+const { berichtAbrechnungMitUebertrag } = require('./abrechnung');
+
 // ─── PayPal (REST v2, lazy) ──────────────────────────────────────
 // Unabhängig von Stripe: eigene ENV-Keys, eigene Endpunkte.
 // PAYPAL_ENV=live → Produktion, sonst Sandbox.
@@ -175,6 +180,13 @@ const orderSchema = new mongoose.Schema({
   // und macht im Nachhinein sichtbar, dass die Zahlkette geklemmt hat.
   nachgeholt:          { type: Boolean, default: false },
   stripePaymentIntentId:String,
+  // Nur bei Direct Charges gesetzt: das Stripe-Konto des Ladens, auf dem Sitzung,
+  // Zahlung und Erstattung liegen. Jeder Stripe-Aufruf zu dieser Bestellung braucht
+  // es als Option { stripeAccount }. Alte Bestellungen haben es nicht.
+  stripeAccount:        String,
+  // Echte Stripe-Gebuehr in Cent (nur Direct Charges), nach der Zahlung nachgelesen.
+  // Fehlt sie, ist sie noch nicht bekannt; die Berichte schaetzen sie nicht.
+  stripeGebuehrCent:    Number,
   paypalOrderId:        String,
   paypalCaptureId:      String,
   prepTime:             Number,
@@ -771,6 +783,60 @@ app.get('/api/orders/status/:token', async (req, res) => {
   }
 });
 
+// ── Stripe Direct Charges: Hilfen ─────────────────────────────────
+// "Bereit" heisst charges_enabled. Das Ergebnis haelt 5 Minuten, damit nicht jede
+// Bestellung einen Zusatzaufruf macht. Fehler oder Zeitlimit heissen "nicht bereit".
+const direktKontoBereit = stripeDirekt.erstelleKontoPruefer({
+  abrufen: async konto => (await getStripe().accounts.retrieve(konto)).charges_enabled === true,
+  melden:  e => console.warn('Stripe-Direktkonto nicht abfragbar, alter Weg:', e.message),
+});
+
+// acct_... wenn dieser Checkout als Direct Charge laufen soll, sonst null (alter Weg).
+function direktKontoFuerCheckout() {
+  return stripeDirekt.direktKontoWaehlen({
+    konto: process.env.STRIPE_DIREKT_KONTO, ab: process.env.STRIPE_DIREKT_AB,
+    jetzt: new Date(), istBereit: direktKontoBereit,
+  });
+}
+
+// Einmal beim Start sagen, was eingestellt ist (nur wenn ueberhaupt ein Direktkonto gesetzt ist)
+if (process.env.STRIPE_DIREKT_KONTO) {
+  const ab = process.env.STRIPE_DIREKT_AB;
+  if (stripeDirekt.stichtagAusText(ab) === null) {
+    console.error(`⚠️  STRIPE_DIREKT_AB "${ab}" ist kein Datum JJJJ-MM-TT: Online-Zahlungen bleiben auf dem alten Weg`);
+  } else {
+    console.log(`💳 Stripe Direct Charges: Konto …${process.env.STRIPE_DIREKT_KONTO.slice(-4)}${ab ? ' ab ' + ab : ''}, sobald Stripe es freigibt`);
+  }
+  if (!process.env.STRIPE_CONNECT_WEBHOOK_SECRET) {
+    console.warn('⚠️  STRIPE_CONNECT_WEBHOOK_SECRET fehlt: Zahlungen auf dem Direktkonto kommen nur ueber verify-payment und Wachhund an');
+  }
+}
+
+// Checkout-Sitzung einer Bestellung abrufen. Direct-Sitzungen liegen auf dem Konto
+// des Ladens; alte Bestellungen werden genau wie bisher ohne Option abgefragt.
+function sitzungAbrufen(stripe, sessionId, konto) {
+  return konto
+    ? stripe.checkout.sessions.retrieve(sessionId, {}, { stripeAccount: konto })
+    : stripe.checkout.sessions.retrieve(sessionId);
+}
+
+// Echte Stripe-Gebuehr einer bezahlten Direct-Bestellung nachlesen und speichern.
+// Bewusst ohne await aufrufen: Die Zahlungsbestaetigung wartet nie darauf und kann
+// daran nicht scheitern. Wirft nie; Fehler nur mit Bestellnummer ins Log.
+async function stripeGebuehrNachlesen(order) {
+  try {
+    if (!order || !order.stripeAccount || !order.stripePaymentIntentId) return;
+    if (Number.isInteger(order.stripeGebuehrCent)) return;
+    const pi = await getStripe().paymentIntents.retrieve(order.stripePaymentIntentId,
+      { expand: ['latest_charge.balance_transaction'] }, { stripeAccount: order.stripeAccount });
+    const cent = stripeDirekt.gebuehrCentAusPaymentIntent(pi);
+    if (cent === null) return;   // Stripe kennt sie noch nicht, der Nachhol-Lauf versucht es spaeter
+    await Order.updateOne({ _id: order._id, stripeGebuehrCent: { $exists: false } }, { $set: { stripeGebuehrCent: cent } });
+  } catch (e) {
+    console.warn(`Stripe-Gebuehr #${order?.orderNum} nicht gelesen: ${e.message}`);
+  }
+}
+
 // ── Stripe Checkout ───────────────────────────────────────────────
 app.post('/api/create-stripe-checkout', async (req, res) => {
   try {
@@ -831,29 +897,58 @@ app.post('/api/create-stripe-checkout', async (req, res) => {
       cancel_url:  `${FRONTEND}?payment=cancelled`,
     };
 
-    // Stripe Connect wenn konfiguriert
-    if (process.env.STRIPE_CONNECT_ACCOUNT) {
-      // Mit Connect: payment_method_types explizit (Klarna nicht mit Connect kompatibel)
-      sessionOpts.payment_method_types = ['card'];
-      sessionOpts.payment_intent_data = {
-        application_fee_amount: appFee,
-        transfer_data: { destination: process.env.STRIPE_CONNECT_ACCOUNT }
-      };
-    } else {
-      // Ohne Connect: alle im Stripe-Dashboard aktivierten Methoden erlauben
-      // (Karte, Apple Pay, Google Pay, Klarna, etc.)
-      sessionOpts.automatic_payment_methods = { enabled: true };
+    // Direct Charge auf dem eigenen Konto des Ladens: keine application_fee, kein
+    // transfer_data. Der Gast zahlt denselben Betrag inkl. Servicegebuehr; FlueVate
+    // rechnet die Servicegebuehr per Rechnung und SEPA-Lastschrift ab.
+    // Zahlungsarten wie im Connect-Zweig (nur Karte), bewusst nicht erweitert.
+    // Der Rabatt-Gutschein muss auf demselben Konto liegen wie die Sitzung, sonst
+    // kennt Stripe ihn nicht: darum hier eigener Gutschein auf dem Direktkonto.
+    let session = null, direktKonto = await direktKontoFuerCheckout();
+    if (direktKonto) {
+      try {
+        const direktOpts = { ...sessionOpts, payment_method_types: ['card'] };
+        if (rabatt > 0) {
+          const coupon = await getStripe().coupons.create({
+            amount_off: Math.round(rabatt * 100), currency: 'eur', duration: 'once',
+            name: 'Rabatt'
+          }, { stripeAccount: direktKonto });
+          direktOpts.discounts = [{ coupon: coupon.id }];
+        }
+        session = await getStripe().checkout.sessions.create(direktOpts, { stripeAccount: direktKonto });
+      } catch (e) {
+        // Nie ein Fehler fuer den Gast: dann eben der alte Weg, und das Konto gilt kurz als nicht bereit
+        console.error('Direct-Checkout fehlgeschlagen, alter Weg:', e.message);
+        direktKontoBereit.alsNichtBereitMerken(direktKonto);
+        direktKonto = null;
+      }
     }
 
-    if (rabatt > 0) {
-      const coupon = await getStripe().coupons.create({
-        amount_off: Math.round(rabatt * 100), currency: 'eur', duration: 'once',
-        name: 'Rabatt'
-      });
-      sessionOpts.discounts = [{ coupon: coupon.id }];
-    }
+    // Alter Weg (Destination Charge), unveraendert
+    if (!session) {
+      // Stripe Connect wenn konfiguriert
+      if (process.env.STRIPE_CONNECT_ACCOUNT) {
+        // Mit Connect: payment_method_types explizit (Klarna nicht mit Connect kompatibel)
+        sessionOpts.payment_method_types = ['card'];
+        sessionOpts.payment_intent_data = {
+          application_fee_amount: appFee,
+          transfer_data: { destination: process.env.STRIPE_CONNECT_ACCOUNT }
+        };
+      } else {
+        // Ohne Connect: alle im Stripe-Dashboard aktivierten Methoden erlauben
+        // (Karte, Apple Pay, Google Pay, Klarna, etc.)
+        sessionOpts.automatic_payment_methods = { enabled: true };
+      }
 
-    const session = await getStripe().checkout.sessions.create(sessionOpts);
+      if (rabatt > 0) {
+        const coupon = await getStripe().coupons.create({
+          amount_off: Math.round(rabatt * 100), currency: 'eur', duration: 'once',
+          name: 'Rabatt'
+        });
+        sessionOpts.discounts = [{ coupon: coupon.id }];
+      }
+
+      session = await getStripe().checkout.sessions.create(sessionOpts);
+    }
 
     const order = new Order({
       items, subtotal, deliveryFee, serviceFee, total,
@@ -862,7 +957,8 @@ app.post('/api/create-stripe-checkout', async (req, res) => {
       coupon: rabatt > 0 ? RABATT_CODE : null,
       payment: 'stripe', paymentStatus: 'pending',
       stripeSessionId: session.id, status: 'awaiting_payment',
-      statusToken
+      statusToken,
+      ...(direktKonto ? { stripeAccount: direktKonto } : {}),
     });
     await order.save();
     res.json({ url: session.url, orderNum });
@@ -873,8 +969,18 @@ app.post('/api/create-stripe-checkout', async (req, res) => {
 app.post('/api/stripe-webhook', async (req, res) => {
   let event;
   try {
-    event = getStripe().webhooks.constructEvent(req.body, req.headers['stripe-signature'], process.env.STRIPE_WEBHOOK_SECRET);
+    // Erst das Geheimnis des Plattform-Endpunkts, dann (falls gesetzt) das des
+    // Connect-Endpunkts, ueber den die Ereignisse des Direktkontos kommen.
+    event = stripeDirekt.webhookEreignisPruefen(
+      geheimnis => getStripe().webhooks.constructEvent(req.body, req.headers['stripe-signature'], geheimnis),
+      [process.env.STRIPE_WEBHOOK_SECRET, process.env.STRIPE_CONNECT_WEBHOOK_SECRET]);
   } catch(e) { return res.status(400).send('Webhook Error: '+e.message); }
+
+  // Der Connect-Endpunkt bekommt die Ereignisse ALLER Laeden der Plattform. Ereignisse
+  // fremder Konten quittieren und liegen lassen, sonst wiederholt Stripe sie tagelang.
+  if (!stripeDirekt.ereignisFuerUns(event, process.env.STRIPE_DIREKT_KONTO)) {
+    return res.json({ received: true });
+  }
 
   if (event.type === 'checkout.session.completed') {
     const s = event.data.object;
@@ -885,6 +991,7 @@ app.post('/api/stripe-webhook', async (req, res) => {
       order.stripePaymentIntentId = s.payment_intent;
       await order.save();
       console.log(`💳 Bezahlt: #${order.orderNum} → wartet auf Bestätigung`);
+      stripeGebuehrNachlesen(order);   // ohne await, nur Direct-Bestellungen
     }
   }
   if (event.type === 'checkout.session.expired') {
@@ -899,7 +1006,9 @@ app.post('/api/verify-payment', async (req, res) => {
     const { sessionId } = req.body;
     if (!sessionId) return res.status(400).json({ ok: false, message: 'sessionId fehlt' });
 
-    const session = await getStripe().checkout.sessions.retrieve(sessionId);
+    // Direct-Sitzungen liegen auf dem Konto des Ladens: das Konto steht an der Bestellung
+    const vorab   = await Order.findOne({ stripeSessionId: sessionId }).select('stripeAccount');
+    const session = await sitzungAbrufen(getStripe(), sessionId, vorab?.stripeAccount);
     if (session.payment_status !== 'paid') {
       return res.json({ ok: false, message: 'Noch nicht bezahlt' });
     }
@@ -913,6 +1022,7 @@ app.post('/api/verify-payment', async (req, res) => {
       order.stripePaymentIntentId = session.payment_intent;
       await order.save();
       console.log(`✅ Zahlung verifiziert (Fallback): #${order.orderNum}`);
+      stripeGebuehrNachlesen(order);   // ohne await, nur Direct-Bestellungen
     }
 
     res.json({ ok: true, orderNum: order.orderNum });
@@ -1070,7 +1180,7 @@ app.post('/api/admin/recover-stripe-orders', auth, async (_req, res) => {
     const recovered = [];
     for (const order of stuck) {
       try {
-        const session = await getStripe().checkout.sessions.retrieve(order.stripeSessionId);
+        const session = await sitzungAbrufen(getStripe(), order.stripeSessionId, order.stripeAccount);
         if (session.payment_status === 'paid') {
           order.paymentStatus = 'paid';
           order.status = 'pending';
@@ -1078,6 +1188,7 @@ app.post('/api/admin/recover-stripe-orders', auth, async (_req, res) => {
           await order.save();
           recovered.push(order.orderNum);
           console.log(`🔁 Nachträglich eingebucht: #${order.orderNum}`);
+          stripeGebuehrNachlesen(order);   // ohne await, nur Direct-Bestellungen
         }
       } catch(e) {
         console.warn(`Stripe-Abfrage für #${order.orderNum} fehlgeschlagen:`, e.message);
@@ -1316,7 +1427,10 @@ app.delete('/api/admin/orders/:id', auth, async (req, res) => {
     let refundStatus = null;
     if (order.payment === 'stripe' && order.paymentStatus === 'paid' && order.stripePaymentIntentId) {
       try {
-        const refund = await getStripe().refunds.create({ payment_intent: order.stripePaymentIntentId });
+        // Direct Charge: Erstattung auf dem Konto des Ladens (dort liegt die Zahlung)
+        const refund = order.stripeAccount
+          ? await getStripe().refunds.create({ payment_intent: order.stripePaymentIntentId }, { stripeAccount: order.stripeAccount })
+          : await getStripe().refunds.create({ payment_intent: order.stripePaymentIntentId });
         refundStatus = refund.status;
         await Order.findByIdAndUpdate(order._id, { paymentStatus:'refunded' });
         console.log(`💸 Stripe-Refund #${order.orderNum}: ${refund.status}`);
@@ -1692,7 +1806,7 @@ cron.schedule('*/5 * * * *', async () => {
     const geholt = [];
     for (const order of haengend) {
       try {
-        const sitzung = await stripe.checkout.sessions.retrieve(order.stripeSessionId);
+        const sitzung = await sitzungAbrufen(stripe, order.stripeSessionId, order.stripeAccount);
         if (sitzung.payment_status !== 'paid') continue;   // Gast hat abgebrochen
         order.paymentStatus = 'paid';
         order.status = 'pending';
@@ -1701,6 +1815,7 @@ cron.schedule('*/5 * * * *', async () => {
         await order.save();
         geholt.push(order);
         console.error(`🚨 Wachhund: #${order.orderNum} war bezahlt und unsichtbar - jetzt auf pending`);
+        stripeGebuehrNachlesen(order);   // ohne await, nur Direct-Bestellungen
       } catch (e) {
         console.warn(`Wachhund uebersprungen #${order.orderNum}: ${e.message}`);
       }
@@ -1741,6 +1856,24 @@ async function wachhundMelden(bestellungen) {
   if (error) console.error('🚨 Wachhund: Alarm-Mail fehlgeschlagen:', error.message || error);
   else console.error(`🚨 Wachhund: Alarm an ${empfaenger.join(', ')} gesendet`);
 }
+
+// ── Echte Stripe-Gebuehr nachholen (nur mit STRIPE_DIREKT_KONTO) ──
+// Direkt nach der Zahlung kennt Stripe die Gebuehr manchmal noch nicht, oder die
+// Abfrage scheitert. Alle 30 Minuten werden bis zu 20 bezahlte Direct-Bestellungen
+// der letzten 14 Tage ohne Gebuehr nachgelesen. Ohne Treffer bleibt sie in den
+// Berichten "noch nicht bekannt".
+cron.schedule('*/30 * * * *', async () => {
+  if (!process.env.STRIPE_DIREKT_KONTO || mongoose.connection.readyState !== 1) return;
+  try {
+    const offen = await Order.find({
+      payment: 'stripe', stripeAccount: { $exists: true, $nin: [null, ''] },
+      stripePaymentIntentId: { $exists: true, $nin: [null, ''] },
+      stripeGebuehrCent: { $exists: false }, paymentStatus: { $in: ['paid', 'refunded'] },
+      createdAt: { $gt: new Date(Date.now() - 14 * 24 * 3600 * 1000) },
+    }).limit(20);
+    for (const o of offen) await stripeGebuehrNachlesen(o);
+  } catch (e) { console.error('Stripe-Gebuehr nachholen Fehler:', e.message); }
+});
 
 // ── Automatische Annahme nach 15 Minuten (auto-annahme.js) ──────
 // Nimmt der Laden eine Bestellung nicht an, setzt dieser Job sie nach der Frist
@@ -1881,7 +2014,8 @@ function pdfKundenliste(doc, orders) {
     doc.y = sy + 20 + 10;
   }
   drawGroup('Barzahlung', '#e8a020', orders.filter(o => o.payment === 'bar'));
-  drawGroup('Online-Zahlung (Stripe)', '#276749', orders.filter(o => o.payment === 'stripe'));
+  drawGroup('Online-Zahlung (Stripe)', '#276749', orders.filter(o => o.payment === 'stripe' && !stripeDirekt.istDirektBestellung(o)));
+  drawGroup('Online-Zahlung (Ihr Stripe-Konto)', '#1f5f4a', orders.filter(stripeDirekt.istDirektBestellung));
   drawGroup('Online-Zahlung (PayPal)', '#003087', orders.filter(o => o.payment === 'paypal'));
   drawGroup('EC-Karte', '#555555', orders.filter(o => o.payment === 'karte'));
 }
@@ -1943,30 +2077,13 @@ function pdfStornoliste(doc, alle) {
 // den Laden ueberwiesen, reicht das Online-Geld nicht, bleibt ein offener Betrag. Grundgebuehr und Domain fallen
 // monatlich an und stehen nur im Monatsbericht. Die Stripe-Gebuehr ist dieselbe Pauschale, die der Checkout je
 // Online-Zahlung einbehaelt (1,5 % + 0,25 €; am 01.11. fuer Dream Oktober in Stripe nachgeprueft, centgenau).
-const stripePauschale = o => Math.round(((o.total || 0) * 0.015 + 0.25) * 100) / 100;
 // ATAS: Ein offener Betrag wird nicht eingezogen, sondern in den Folgemonat uebertragen und dort von der Stripe-
 // Auszahlung abgezogen (Abed, 02.11.2026). mitFixkosten = erster Tag des Berichtsmonats (oder true/false).
+// Die Rechnung selbst steht in abrechnung.js (mit Tests): fuer alle Bestellungen ausser Direct Charges
+// unveraendert, Direct-Bestellungen getrennt (a.nDirekt, a.umsatzDirekt, a.stripeGebDirekt, a.svcDirekt).
+// Der Uebertrag wirkt nur auf den alten Teil, Direct-Umsatz laeuft nicht ueber FlueVate.
 function berichtAbrechnung(orders, mitFixkosten, uebertrag = 0) {
-  const summe  = (liste, f) => Math.round(liste.reduce((s, o) => s + f(o), 0) * 100) / 100;
-  const online = orders.filter(o => o.payment === 'stripe');
-  const laden  = orders.filter(o => o.payment !== 'stripe');
-  const a = {
-    n: orders.length, nOnline: online.length, nLaden: laden.length,
-    umsatzOnline: summe(online, o => o.total || 0), umsatzLaden: summe(laden, o => o.total || 0),
-    svc: summe(orders, o => o.serviceFee || PDF_SV), stripeGeb: summe(online, stripePauschale),
-    grund: mitFixkosten ? PDF_BASE : 0, domain: mitFixkosten ? PDF_DOMAIN : 0,
-  };
-  a.brutto    = a.umsatzOnline + a.umsatzLaden;
-  a.fluevate  = a.grund + a.domain + a.svc;
-  a.gebuehren = a.fluevate + a.stripeGeb;
-  a.bleibt    = a.brutto - a.gebuehren;
-  a.uebertrag = uebertrag;
-  a.uebertragMonat = mitFixkosten instanceof Date
-    ? new Date(mitFixkosten.getFullYear(), mitFixkosten.getMonth() - 1, 1).toLocaleDateString('de-DE', { month: 'long' }) : 'Vormonat';
-  const rest  = Math.round((a.umsatzOnline - a.stripeGeb - a.fluevate - a.uebertrag) * 100) / 100;
-  a.ueberweisung = Math.max(0, rest);
-  a.offen        = Math.max(0, -rest);
-  return a;
+  return berichtAbrechnungMitUebertrag(orders, mitFixkosten, uebertrag, { sv: PDF_SV, grund: PDF_BASE, domain: PDF_DOMAIN });
 }
 // "41 × 0,99 €", solange jede Bestellung die Standardgebuehr traegt, sonst nur die Anzahl
 const svcText = (n, betrag) => Math.abs(betrag - n * PDF_SV) < 0.005 ? `${n} × ${pdfFmt(PDF_SV)}` : `${n} Bestellungen`;
@@ -1987,6 +2104,7 @@ function pdfAbrechnung(doc, a) {
   block('UMSATZ');
   zeile(`Bar / EC-Karte  (${a.nLaden} Bestellungen)`, pdfFmt(a.umsatzLaden));
   if (a.nOnline) zeile(`Online über Stripe  (${a.nOnline} Bestellungen)`, pdfFmt(a.umsatzOnline));
+  if (a.nDirekt) zeile(`Online auf Ihrem Stripe-Konto  (${a.nDirekt} Bestellungen)`, pdfFmt(a.umsatzDirekt));
   zeile('Gesamtumsatz', pdfFmt(a.brutto), true);
   block('GEBÜHREN FLUEVATE');
   if (a.grund)  zeile('Grundgebühr (monatlich)', pdfFmt(a.grund));
@@ -2000,6 +2118,17 @@ function pdfAbrechnung(doc, a) {
   if (a.uebertrag) zeile(`Übertrag aus ${a.uebertragMonat}  (offener Betrag)`, minus(a.uebertrag));
   zeile('Überweisung an Sie', pdfFmt(a.ueberweisung), true);
   if (a.offen) zeile('Offener Betrag  (wird mit der nächsten Auszahlung verrechnet)', pdfFmt(a.offen), true);
+  if (a.nDirekt) {
+    // Direct Charges: das Geld liegt schon beim Laden, FlueVate behaelt nichts ein
+    if (doc.y > PDF_FT - 190) { doc.addPage(); doc.y = PDF_M; }
+    block('IHR EIGENES STRIPE-KONTO');
+    zeile(`Online-Umsatz  (${a.nDirekt} Bestellungen)`, pdfFmt(a.umsatzDirekt));
+    zeile(stripeGebDirektText(a), a.nStripeGebUnbekannt === a.nDirekt ? 'noch nicht bekannt' : minus(a.stripeGebDirekt));
+    zeile('Verbleibt auf Ihrem Stripe-Konto', pdfFmt(a.verbleibtDirekt), true);
+    zeile(`Servicegebühr FlueVate  (${svcText(a.nDirekt, a.svcDirekt)})`, pdfFmt(a.svcDirekt), true);
+    doc.font('Helvetica').fontSize(7.5).fillColor('#666').text(direktHinweis(a), PDF_M+8, doc.y + 4, { width: PDF_W-16 });
+    doc.y += 2;
+  }
   block('BAR / EC-KARTE – LIEGT IN IHRER KASSE');
   zeile(`${a.nLaden} Bestellungen`, pdfFmt(a.umsatzLaden), true);
   doc.y += 8;
@@ -2010,8 +2139,23 @@ function pdfAbrechnung(doc, a) {
   doc.y = ay + 28 + 3;
   doc.font('Helvetica').fontSize(7.5).fillColor('#888')
     .text((a.offen ? `Kasse ${pdfFmt(a.umsatzLaden)} – offener Betrag ${pdfFmt(a.offen)}` : `Überweisung ${pdfFmt(a.ueberweisung)} + Kasse ${pdfFmt(a.umsatzLaden)}`)
-      + (a.uebertrag ? ` + Übertrag aus ${a.uebertragMonat} ${pdfFmt(a.uebertrag)} (dort schon als Gebühr gezählt)` : ''), PDF_M+10, doc.y, { width: PDF_W-20 });
+      + (a.uebertrag ? ` + Übertrag aus ${a.uebertragMonat} ${pdfFmt(a.uebertrag)} (dort schon als Gebühr gezählt)` : '')
+      + (a.nDirekt ? ` + Stripe-Konto ${pdfFmt(a.verbleibtDirekt)} – Servicegebühr per Lastschrift ${pdfFmt(a.svcDirekt)}` : ''), PDF_M+10, doc.y, { width: PDF_W-20 });
   doc.y += 14;
+}
+
+// Texte fuer Direct-Bestellungen (nur wenn a.nDirekt > 0), gleich in PDF und Mail
+function stripeGebDirektText(a) {
+  const bekannt = a.nDirekt - a.nStripeGebUnbekannt;
+  return a.nStripeGebUnbekannt && bekannt
+    ? `Stripe-Gebühren  (bekannt für ${bekannt} von ${a.nDirekt} Zahlungen)`
+    : 'Stripe-Gebühren  (zieht Stripe dort selbst ab)';
+}
+function direktHinweis(a) {
+  const k = a.nStripeGebUnbekannt;
+  return 'Diese Zahlungen gehen vollständig auf Ihr eigenes Stripe-Konto. Stripe zieht seine Gebühren dort selbst ab. '
+    + 'FlueVate behält davon nichts ein. Die Servicegebühr für diese Bestellungen wird per Rechnung und SEPA-Lastschrift eingezogen.'
+    + (k ? ` Bei ${k === 1 ? 'einer Zahlung' : k + ' Zahlungen'} ist die Stripe-Gebühr noch nicht bekannt. Sie fehlt in den Summen.` : '');
 }
 
 // Dieselben Zahlen fuer die Mail an Inhaber (Tabellenzeilen) und an Abed (Fliesstext)
@@ -2025,6 +2169,12 @@ function abrechnungMailZeilen(a) {
     + (a.uebertrag ? `<tr><td ${td}>Übertrag aus ${a.uebertragMonat} (offener Betrag, wird abgezogen)</td><td ${tdr}>${eur(a.uebertrag)}</td></tr>` : '')
     + `<tr style="background:#f5f5f5"><td ${td}><b>Überweisung an Sie über Stripe</b> (Online-Umsatz abzüglich Gebühren)</td><td ${tdr}><b>${eur(a.ueberweisung)}</b></td></tr>`
     + (a.offen ? `<tr><td ${td}><b>Offener Betrag</b> (wird mit der nächsten Auszahlung verrechnet)</td><td ${tdr}><b>${eur(a.offen)}</b></td></tr>` : '')
+    + (a.nDirekt
+      ? `<tr><td ${td}><b>Online-Umsatz auf Ihrem eigenen Stripe-Konto</b> (${a.nDirekt} Bestellungen)</td><td ${tdr}><b>${eur(a.umsatzDirekt)}</b></td></tr>`
+      + `<tr style="background:#f5f5f5"><td ${td}>${stripeGebDirektText(a).replace('  (', ' (')}</td><td ${tdr}>${a.nStripeGebUnbekannt === a.nDirekt ? 'noch nicht bekannt' : eur(a.stripeGebDirekt)}</td></tr>`
+      + `<tr><td ${td}>Servicegebühr FlueVate für diese Bestellungen</td><td ${tdr}>${eur(a.svcDirekt)}</td></tr>`
+      + `<tr><td colspan="2" style="padding:0 8px 8px;font-size:12px;color:#666">${direktHinweis(a)}</td></tr>`
+      : '')
     + `<tr><td ${td}>Bar / EC-Karte in Ihrer Kasse</td><td ${tdr}>${eur(a.umsatzLaden)}</td></tr>`
     + `<tr style="background:#e8f5e9"><td style="padding:10px;font-weight:bold;color:#2e7d32;font-size:15px">Ihnen bleiben nach allen Gebühren</td><td style="padding:10px;text-align:right;font-weight:bold;color:#2e7d32;font-size:15px">${eur(a.bleibt)}</td></tr>`;
 }
@@ -2036,10 +2186,13 @@ function abrechnungOwnerText(a) {
     + (a.nOnline ? `<br><b>Stripe-Gebühr:</b> ${eur(a.stripeGeb)} (${a.nOnline} Online-Zahlungen)` : '')
     + (a.uebertrag ? `<br><b>Übertrag aus ${a.uebertragMonat}:</b> ${eur(a.uebertrag)} (abgezogen)` : '')
     + `<br><b>Überweisung an den Laden:</b> ${eur(a.ueberweisung)}`
-    + (a.offen ? `<br><b>Offener Betrag (in den nächsten Monat übertragen):</b> ${eur(a.offen)}` : '');
+    + (a.offen ? `<br><b>Offener Betrag (in den nächsten Monat übertragen):</b> ${eur(a.offen)}` : '')
+    + (a.nDirekt ? `<br><b>Eigenes Stripe-Konto des Ladens:</b> ${eur(a.umsatzDirekt)} (${a.nDirekt} Zahlungen), `
+      + `Stripe-Gebühren ${eur(a.stripeGebDirekt)}${a.nStripeGebUnbekannt ? `, bei ${a.nStripeGebUnbekannt} noch unbekannt` : ''}`
+      + `<br><b>Servicegebühr per SEPA einziehen:</b> ${eur(a.svcDirekt)} (${a.nDirekt} Bestellungen)` : '');
 }
 
-function pdfBarRechnung(doc, barOrders, barStats, zeitraum) {
+function pdfBarRechnung(doc, barOrders, barStats, zeitraum, mitDirekt = false) {
   if (!barOrders.length) return;
   doc.addPage(); doc.y = PDF_M;
   doc.rect(0, 0, PDF_PW, 50).fill('#1a1a2e');
@@ -2056,7 +2209,10 @@ function pdfBarRechnung(doc, barOrders, barStats, zeitraum) {
   doc.y += 12;
   const hy = doc.y;
   doc.rect(PDF_M, hy, PDF_W, 16).fill('#fef9e7');
-  doc.font('Helvetica').fontSize(7.5).fillColor('#7a5c00').text('Interne Übersicht – keine Rechnung. Nur Barzahlungen; Stripe-Gebühren wurden bereits beim Checkout einbehalten.', PDF_M+6, hy+4, { width:PDF_W-12 });
+  // Bei Direct Charges behaelt der Checkout nichts mehr ein, der alte Satz waere dann falsch
+  doc.font('Helvetica').fontSize(7.5).fillColor('#7a5c00').text(mitDirekt
+    ? 'Interne Übersicht, keine Rechnung. Nur Barzahlungen.'
+    : 'Interne Übersicht – keine Rechnung. Nur Barzahlungen; Stripe-Gebühren wurden bereits beim Checkout einbehalten.', PDF_M+6, hy+4, { width:PDF_W-12 });
   doc.y = hy + 16 + 6;
   doc.moveTo(PDF_M, doc.y).lineTo(PDF_M+PDF_W, doc.y).strokeColor('#333').lineWidth(1).stroke(); doc.y += 4;
   const th = doc.y;
@@ -2119,6 +2275,9 @@ cron.schedule('0 22 * * *', async () => {
     const totalBar    = orders.filter(o=>o.payment==='bar').reduce((s,o)=>s+(o.total||0),0);
     const totalStripe = orders.filter(o=>o.payment==='stripe').reduce((s,o)=>s+(o.total||0),0);
     const totalPayPal = orders.filter(o=>o.payment==='paypal').reduce((s,o)=>s+(o.total||0),0);
+    // Direct Charges: Teil des Stripe-Umsatzes, der auf dem eigenen Stripe-Konto liegt (nur wenn es welche gibt)
+    const direktTag   = orders.filter(stripeDirekt.istDirektBestellung);
+    const totalDirekt = direktTag.reduce((s,o)=>s+(o.total||0),0);
     const nLief       = orders.filter(o=>o.mode==='lieferung').length;
     const nAbh        = orders.filter(o=>o.mode==='abholung').length;
 
@@ -2141,6 +2300,7 @@ cron.schedule('0 22 * * *', async () => {
         ['davon Abholung', `${nAbh}`, false],
         ['Umsatz Barzahlung', fmt(totalBar), true],
         ['Umsatz Kreditkarte (Stripe)', fmt(totalStripe), false],
+        ...(direktTag.length ? [['davon auf Ihrem Stripe-Konto', fmt(totalDirekt), false]] : []),
         ['Umsatz PayPal', fmt(totalPayPal), true],
       ];
       sumRows.forEach(([label, val, shade]) => {
@@ -2177,7 +2337,7 @@ cron.schedule('0 22 * * *', async () => {
         const adresse  = o.mode==='lieferung'
           ? `${o.customer?.street||''} ${o.customer?.house||''}, ${o.customer?.city||''}`.trim()
           : 'Abholung';
-        const zahlung  = o.payment==='stripe'?'Kreditkarte':o.payment==='karte'?'EC-Karte':'Bar';
+        const zahlung  = o.payment==='stripe'?(stripeDirekt.istDirektBestellung(o)?'Kreditkarte (Ihr Stripe-Konto)':'Kreditkarte'):o.payment==='karte'?'EC-Karte':'Bar';
         const bezahlt  = o.paymentStatus==='paid'?'✓ Bezahlt':'✗ Offen';
         const items    = (o.items||[]).map(it=>{
           const extras = (it.extraDetails||[]).map(e=>e.name).filter(Boolean).join(', ');
@@ -2221,7 +2381,8 @@ cron.schedule('0 22 * * *', async () => {
               <tr><td style="padding:8px">davon Lieferung</td><td style="padding:8px;text-align:right">${nLief}</td></tr>
               <tr style="background:#f5f5f5"><td style="padding:8px">davon Abholung</td><td style="padding:8px;text-align:right">${nAbh}</td></tr>
               <tr><td style="padding:8px">Umsatz Barzahlung</td><td style="padding:8px;text-align:right">${totalBar.toFixed(2).replace('.',',')} €</td></tr>
-              <tr style="background:#f5f5f5"><td style="padding:8px">Umsatz Kreditkarte (Stripe)</td><td style="padding:8px;text-align:right">${totalStripe.toFixed(2).replace('.',',')} €</td></tr>
+              <tr style="background:#f5f5f5"><td style="padding:8px">Umsatz Kreditkarte (Stripe)</td><td style="padding:8px;text-align:right">${totalStripe.toFixed(2).replace('.',',')} €</td></tr>${direktTag.length ? `
+              <tr style="background:#f5f5f5"><td style="padding:8px">davon auf Ihrem Stripe-Konto</td><td style="padding:8px;text-align:right">${totalDirekt.toFixed(2).replace('.',',')} €</td></tr>` : ''}
               <tr><td style="padding:8px">Umsatz PayPal</td><td style="padding:8px;text-align:right">${totalPayPal.toFixed(2).replace('.',',')} €</td></tr>
               <tr style="background:#e8a020"><td style="padding:10px;font-weight:bold;color:#fff;font-size:15px">Gesamtumsatz</td><td style="padding:10px;text-align:right;font-weight:bold;color:#fff;font-size:15px">${total.toFixed(2).replace('.',',')} €</td></tr>
             </table>
@@ -2256,7 +2417,7 @@ function buildWochenberichtPdf(doc, d) {
   doc.y += 12;
   pdfKundenliste(doc, orders);
   if (barOrders.length > 0) {
-    pdfBarRechnung(doc, barOrders, { barSvc, barNetto, barBetrag }, vonBis);
+    pdfBarRechnung(doc, barOrders, { barSvc, barNetto, barBetrag }, vonBis, orders.some(stripeDirekt.istDirektBestellung));
   }
   // y=820 liegt unter dem Textbereich (791,9) - Rand kurz auf 0, sonst haengt pdfkit eine leere Seite an
   const _mb = doc.page.margins.bottom; doc.page.margins.bottom = 0;
@@ -2417,7 +2578,7 @@ function buildMonatsberichtPdf(doc, d) {
   pdfHr(doc, '#bbb');
   pdfStornoliste(doc, stornos);
   if (barOrdersM.length > 0) {
-    pdfBarRechnung(doc, barOrdersM, { barSvc: barSvcM, barNetto: barNettoM, barBetrag: barBetragM }, vonBis);
+    pdfBarRechnung(doc, barOrdersM, { barSvc: barSvcM, barNetto: barNettoM, barBetrag: barBetragM }, vonBis, orders.some(stripeDirekt.istDirektBestellung));
   }
   // y=820 liegt unter dem Textbereich (791,9) - Rand kurz auf 0, sonst haengt pdfkit eine leere Seite an
   const _mb = doc.page.margins.bottom; doc.page.margins.bottom = 0;

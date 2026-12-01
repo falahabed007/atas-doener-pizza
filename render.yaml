@@ -41,6 +41,13 @@ services:
         sync: false
       - key: STRIPE_CONNECT_ACCOUNT
         sync: false
+      # Stripe Direct Charges (stripe-direkt.js), bewusst nur als Kommentar,
+      # damit Render nicht nach leeren Geheimnissen fragt. Ohne
+      # STRIPE_DIREKT_KONTO bleibt alles wie bisher.
+      #   STRIPE_DIREKT_KONTO            acct_... des eigenen Stripe-Kontos des Ladens
+      #   STRIPE_DIREKT_AB               optionaler Stichtag JJJJ-MM-TT (00:00 Berlin)
+      #   STRIPE_CONNECT_WEBHOOK_SECRET  whsec_... des Connect-Endpunkts
+      #                                  (Ereignisse verbundener Konten)
 
       # ── PayPal: bewusst nicht eingerichtet ──
       # Das Backend kann PayPal, das Frontend bietet es nicht an
