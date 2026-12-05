@@ -10,6 +10,7 @@ const jwt        = require('jsonwebtoken');
 const crypto     = require('crypto');
 const fs         = require('fs');
 const { webBestellungAusRequest } = require('./bestellung');
+const { kundenIdAusKopf } = require('./kundenkonto');
 const { kasseAnmerkung } = require('./kasse');
 const autoAnnahme = require('./auto-annahme');
 require('dotenv').config();
@@ -312,6 +313,12 @@ function auth(req, res, next) {
 }
 
 // ─── Customer Auth (JWT) ──────────────────────────────────────────
+// Für die Bestellwege: Kunden-ID aus dem mitgeschickten Token oder null. Wirft nie,
+// ein abgelaufenes oder kaputtes Token verhindert keine Bestellung.
+function kundeAusAnfrage(req) {
+  return kundenIdAusKopf(req.headers.authorization, t => jwt.verify(t, process.env.JWT_SECRET));
+}
+
 function customerAuth(req, res, next) {
   const auth = req.headers.authorization;
   if (!auth || !auth.startsWith('Bearer ')) {
@@ -692,15 +699,9 @@ app.post('/api/orders', async (req, res) => {
     delete auswahl.felder.autoAngenommenAm;
     delete auswahl.felder.ladenBestaetigtAm;
 
-    // userId aus Kunden-JWT extrahieren falls vorhanden (Gastbestellung bleibt möglich)
-    let userId = null;
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      try {
-        const decoded = jwt.verify(authHeader.split(' ')[1], process.env.JWT_SECRET);
-        userId = decoded.id;
-      } catch {} // Gastbestellung – kein Fehler
-    }
+    // Angemeldeter Gast: Bestellung seinem Kundenkonto zuordnen (kundenkonto.js).
+    // Ohne oder mit ungültigem Token bleibt es eine Gastbestellung.
+    const userId = kundeAusAnfrage(req);
 
     // Schalter zuerst: ist die Lieferung aus, soll der Gast das lesen und
     // nicht "erst ab 12:00".
@@ -953,6 +954,7 @@ app.post('/api/create-stripe-checkout', async (req, res) => {
     const order = new Order({
       items, subtotal, deliveryFee, serviceFee, total,
       customer, mode, note, orderNum,
+      userId: kundeAusAnfrage(req),   // angemeldeter Gast → Verlauf im Kundenkonto
       discount: rabatt,
       coupon: rabatt > 0 ? RABATT_CODE : null,
       payment: 'stripe', paymentStatus: 'pending',
@@ -1098,6 +1100,7 @@ app.post('/api/create-paypal-order', async (req, res) => {
     const order = new Order({
       items, subtotal, deliveryFee, serviceFee, total,
       customer, mode, note, orderNum,
+      userId: kundeAusAnfrage(req),   // angemeldeter Gast → Verlauf im Kundenkonto
       discount: rabatt,
       coupon: rabatt > 0 ? RABATT_CODE : null,
       payment: 'paypal', paymentStatus: 'pending',
