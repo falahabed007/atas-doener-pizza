@@ -41,7 +41,7 @@ jobs:
           mkdir _site
           for f in index.html account.html impressum.html datenschutz.html \
                    config.js nachbestellen.js CNAME img/erecht24-siegel-impressum.png \
-                   zaehlung.js robots.txt sitemap.xml merken.js formular.js beliebt.js \
+                   zaehlung.js google4c576adfd93aed56.html robots.txt sitemap.xml merken.js formular.js beliebt.js \
                    app-tipp.js manifest.webmanifest werbung.js img/logo.png; do
             mkdir -p "_site/$(dirname "$f")"
             cp "$f" "_site/$f"
