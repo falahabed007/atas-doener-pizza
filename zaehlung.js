@@ -13,37 +13,81 @@
 // Datenschutztext („Besuche von diesem Gerät nicht zählen“ / „wieder zählen“). Ist er
 // gesetzt, sendet die Seite keine Zählaufrufe. Fehler werden still geschluckt.
 //
-// Quelle: ?von=flyer|bon|karte|profil|insta|app|mail aus der Adresse (mail: Knopf in den
-// Aktions-Mails, werkzeug-server.js), sonst nur die Gruppe des Referrers (google, suche,
-// sozial, direkt, sonst).
+// Quelle (quelleAus), in dieser Reihenfolge:
+//   1. ?von=flyer|bon|karte|profil|insta|app|mail aus der Adresse (mail: Knopf in den
+//      Aktions-Mails, werkzeug-server.js)
+//   2. ?utm_source= nur für bekannte Werte (UTM_QUELLEN, z. B. chatgpt.com → chatgpt),
+//      unbekannte Werte zählen nicht
+//   3. nur die Gruppe des Referrers: google, maps, suche, chatgpt, claude, perplexity, gemini,
+//      copilot, ki (andere KI-Assistenten), instagram, facebook, tiktok, whatsapp, sozial
+//      (andere Netzwerke), direkt, sonst
+// Eingebaute App-Browser (Instagram, Facebook, TikTok) schicken oft keinen Referrer. Das
+// erkennt nur der SERVER am User-Agent des Aufrufs (quelleMitKopf: aus direkt, sonst oder
+// sozial wird instagram, facebook oder tiktok; nur geprüft, nie gespeichert).
 //
-// Reine Funktionen (pruefen, quelleAus, geraetAusKopf, nichtZaehlenKopf, tagesSchluessel,
-// tagesBeginn, istBot, quoten, auswerten) laufen im Browser (window.Zaehlung) und unter
-// node --test (test/zaehlung.test.js); der Server nutzt dieselben.
+// Herkunft an der Bestellung (OPT:ZAEHLUNG): Zaehlung.quelle() gibt die Quelle dieses
+// Seitenaufrufs zurück (nur im Arbeitsspeicher, nichts im Browser gespeichert), bei „nicht
+// zählen“ null. Die Bestellseite schickt sie als Feld "herkunft" mit; der Server prüft sie
+// (herkunftFuerBestellung in zaehlung-server.js) und speichert sie nicht bei Sec-GPC/DNT.
+//
+// Reine Funktionen (pruefen, quelleAus, quelleMitKopf, geraetAusKopf, nichtZaehlenKopf,
+// tagesSchluessel, tagesBeginn, istBot, quoten, auswerten) laufen im Browser (window.Zaehlung)
+// und unter node --test (test/zaehlung.test.js); der Server nutzt dieselben.
 //
 // Anschlussstellen (Marker OPT:ZAEHLUNG):
 //   index.html  <script src="zaehlung.js"> und Zaehlung.starten({ backend, schluessel }) im
 //               Block OPT:ANSCHLUSS; Zaehlung.ereignis('warenkorb') in
 //               speiseInWarenkorb und beim Übernehmen einer früheren Bestellung,
-//               Zaehlung.ereignis('formular') in openCheckoutModal.
+//               Zaehlung.ereignis('formular') in openCheckoutModal, herkunftFeld()
+//               (Zaehlung.quelle()) in beiden Bestellaufrufen (bar: /api/orders, online über
+//               redirectToOnlinePayment: /api/create-stripe-checkout, /api/create-paypal-order).
 //   datenschutz.html, account.html  <script src="zaehlung.js"> und
 //               Zaehlung.schalterStarten({ schluessel }) – nur der Knopf im Datenschutztext.
 //   server.js   require('./zaehlung-server')(app, { … }) – POST /api/zaehlen und
-//               GET /api/admin/besucher.
+//               GET /api/admin/besucher; Feld herkunft im Order-Schema (nie nach außen,
+//               ZS.herkunftVerbergen) und ZS.herkunftFuerBestellung(req) in allen drei
+//               Bestellwegen (bar, Stripe, PayPal).
 //   Pages       zaehlung.js steht auf der Erlaubt-Liste, zaehlung-server.js nicht.
 (function (wurzel) {
   'use strict';
 
   const EREIGNISSE = ['besuch', 'warenkorb', 'formular'];
   const QUELLEN_VON = ['flyer', 'bon', 'karte', 'profil', 'insta', 'app', 'mail'];
-  const QUELLEN_GRUPPE = ['google', 'suche', 'sozial', 'direkt', 'sonst'];
+  const QUELLEN_GRUPPE = ['google', 'suche', 'sozial', 'direkt', 'sonst',
+    // seit 08.12.2026 (Zweig herkunft-fein): genauere Gruppen statt der Sammeltöpfe
+    'maps', 'chatgpt', 'claude', 'perplexity', 'gemini', 'copilot', 'ki', 'instagram', 'facebook', 'tiktok', 'whatsapp'];
   const QUELLEN = QUELLEN_VON.concat(QUELLEN_GRUPPE);
   const GERAETE = ['handy', 'desktop'];
   const ZEITZONE = 'Europe/Berlin';
 
-  // Andere Suchmaschinen (Google zählt eigens)
-  const SUCHE = /(^|\.)(bing\.com|duckduckgo\.com|yahoo\.[a-z.]+|ecosia\.org|qwant\.com|startpage\.com|yandex\.[a-z.]+|baidu\.com|search\.brave\.com|ask\.com|suche\.web\.de|suche\.gmx\.[a-z]+|suche\.t-online\.de|metager\.(de|org)|perplexity\.ai)$/;
-  const SOZIAL = /(^|\.)(facebook\.com|fb\.com|fb\.me|instagram\.com|t\.co|twitter\.com|x\.com|tiktok\.com|youtube\.com|youtu\.be|linkedin\.com|lnkd\.in|pinterest\.[a-z.]+|reddit\.com|snapchat\.com|threads\.net|whatsapp\.com|wa\.me|telegram\.org|t\.me)$/;
+  // ?utm_source=… → Gruppe (nur diese Werte, klein geschrieben verglichen)
+  const UTM_QUELLEN = new Map([
+    ['chatgpt.com', 'chatgpt'], ['chatgpt', 'chatgpt'], ['openai', 'chatgpt'],
+    ['perplexity', 'perplexity'], ['perplexity.ai', 'perplexity'], ['claude', 'claude'], ['claude.ai', 'claude'],
+    ['copilot', 'copilot'], ['gemini', 'gemini'],
+    ['instagram', 'instagram'], ['ig', 'instagram'], ['facebook', 'facebook'], ['fb', 'facebook'],
+    ['tiktok', 'tiktok'], ['whatsapp', 'whatsapp'],
+  ]);
+
+  // Andere Suchmaschinen (Google zählt eigens, Perplexity als KI-Assistent)
+  const SUCHE = /(^|\.)(bing\.com|duckduckgo\.com|yahoo\.[a-z.]+|ecosia\.org|qwant\.com|startpage\.com|yandex\.[a-z.]+|baidu\.com|search\.brave\.com|ask\.com|suche\.web\.de|suche\.gmx\.[a-z]+|suche\.t-online\.de|metager\.(de|org))$/;
+  // Referrer-Host → Gruppe, von oben nach unten; Android-Apps melden sich als "android-app://<paket>"
+  const HOST_REGELN = [
+    [/^gemini\.google\.com$/, 'gemini'],                                       // vor der Google-Regel
+    [/^maps\.google\.[a-z.]+$|^com\.google\.android\.apps\.maps$|^maps\.app\.goo\.gl$/, 'maps'],
+    [/(^|\.)google\.[a-z.]+$|^com\.google\./, 'google'],   // google.de, news.google.com, App "com.google.android.googlequicksearchbox"
+    [/^(chatgpt\.com|chat\.openai\.com)$/, 'chatgpt'],
+    [/(^|\.)claude\.ai$/, 'claude'],
+    [/(^|\.)perplexity\.ai$/, 'perplexity'],
+    [/^copilot\.microsoft\.com$/, 'copilot'],
+    [/(^|\.)(you\.com|phind\.com|deepseek\.com|grok\.com|meta\.ai|poe\.com|chat\.mistral\.ai)$/, 'ki'],
+    [SUCHE, 'suche'],
+    [/(^|\.)instagram\.com$|^com\.instagram\./, 'instagram'],
+    [/(^|\.)(facebook\.com|fb\.com|fb\.me|m\.me|messenger\.com)$|^com\.facebook\./, 'facebook'],
+    [/(^|\.)tiktok\.com$|^com\.zhiliaoapp\.|^com\.ss\.android\.ugc\./, 'tiktok'],
+    [/(^|\.)(whatsapp\.com|wa\.me)$|^com\.whatsapp/, 'whatsapp'],
+    [/(^|\.)(t\.co|twitter\.com|x\.com|youtube\.com|youtu\.be|linkedin\.com|lnkd\.in|pinterest\.[a-z.]+|reddit\.com|snapchat\.com|threads\.net|telegram\.org|t\.me)$/, 'sozial'],
+  ];
 
   function hostOhneWww(h) { return String(h || '').toLowerCase().replace(/^www\./, ''); }
 
@@ -82,9 +126,14 @@
    * @param {string} eigenerHost  location.hostname
    */
   function quelleAus(suche, referrer, eigenerHost) {
-    let von = '';
-    try { von = (new URLSearchParams(suche || '').get('von') || '').trim().toLowerCase(); } catch (e) { von = ''; }
+    let von = '', utm = '';
+    try {
+      const p = new URLSearchParams(suche || '');
+      von = (p.get('von') || '').trim().toLowerCase();
+      utm = (p.get('utm_source') || '').trim().toLowerCase();
+    } catch (e) { von = ''; utm = ''; }
     if (QUELLEN_VON.includes(von)) return von;
+    if (UTM_QUELLEN.has(utm)) return UTM_QUELLEN.get(utm);
     const r = String(referrer || '').trim();
     if (!r) return 'direkt';
     let host = '';
@@ -92,11 +141,24 @@
     host = hostOhneWww(host);
     if (!host) return 'sonst';
     if (host === hostOhneWww(eigenerHost)) return 'direkt';
-    // google.de, google.com, news.google.com; Android-App "com.google.android.googlequicksearchbox"
-    if (/(^|\.)google\.[a-z.]+$/.test(host) || /^com\.google\./.test(host)) return 'google';
-    if (SUCHE.test(host)) return 'suche';
-    if (SOZIAL.test(host) || /^(l|lm|m)\.facebook\.com$/.test(host) || /^com\.(instagram|facebook)\./.test(host)) return 'sozial';
+    for (const [muster, gruppe] of HOST_REGELN) if (muster.test(host)) return gruppe;
     return 'sonst';
+  }
+
+  /**
+   * Genauere Quelle aus dem User-Agent des Aufrufs (nur am SERVER, nur geprüft, nie gespeichert):
+   * Eingebaute App-Browser schicken oft keinen Referrer. Aus direkt, sonst oder sozial wird dann
+   * instagram, facebook oder tiktok. Markierte Links (?von=) und genauere Gruppen bleiben, wie sie sind.
+   * @param {string} q   geprüfte Quelle (QUELLEN)
+   * @param {string} ua  User-Agent
+   */
+  function quelleMitKopf(q, ua) {
+    if (q !== 'direkt' && q !== 'sonst' && q !== 'sozial') return q;
+    const u = typeof ua === 'string' ? ua : '';
+    if (/instagram/i.test(u)) return 'instagram';
+    if (/FBAN|FBAV|FB_IAB/.test(u)) return 'facebook';
+    if (/musical_ly|bytedancewebview|tiktok/i.test(u)) return 'tiktok';
+    return q;
   }
 
   const tagFormat = new Intl.DateTimeFormat('en-CA', { timeZone: ZEITZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -202,6 +264,7 @@
   // ─── Browser ───────────────────────────────────────────────
   let melden = function () {};   // bis starten() läuft: nichts tun
   let merker = '';                // localStorage-Schlüssel für „nicht zählen“
+  let seitenQuelle = null;        // Quelle dieses Seitenaufrufs, nur im Arbeitsspeicher
 
   const TEXT_SCHALTER = { aus: 'Besuche von diesem Gerät nicht zählen', an: 'Besuche von diesem Gerät wieder zählen' };
 
@@ -257,9 +320,11 @@
     try {
       const backend = o && o.backend;
       if (o && o.schluessel) schalterStarten({ schluessel: o.schluessel });
-      if (!backend || typeof window === 'undefined') return;
-      const gesendet = {};
+      if (typeof window === 'undefined') return;
       const q = quelleAus(location.search, document.referrer, location.hostname);
+      seitenQuelle = q;
+      if (!backend) return;
+      const gesendet = {};
       const ziel = String(backend).replace(/\/+$/, '') + '/api/zaehlen';
       melden = function (e) {
         if (!EREIGNISSE.includes(e) || gesendet[e] || abgeschaltet()) return;
@@ -280,8 +345,17 @@
 
   function ereignis(e) { try { melden(e); } catch (x) { /* still */ } }
 
-  const api = { EREIGNISSE, QUELLEN, QUELLEN_VON, GERAETE, TEXT_SCHALTER, pruefen, quelleAus, geraetAusKopf, nichtZaehlenKopf,
-                tagesSchluessel, tagesBeginn, tagPlus, istBot, quoten, auswerten, starten, ereignis, schalterStarten, abgeschaltet };
+  /**
+   * Quelle dieses Seitenaufrufs für die Bestellung (Feld "herkunft"), einmal in starten()
+   * bestimmt. null, solange starten() nicht lief oder wenn der Gast „nicht zählen“ gewählt hat.
+   */
+  function quelle() {
+    try { return abgeschaltet() ? null : seitenQuelle; } catch (x) { return null; }
+  }
+
+  const api = { EREIGNISSE, QUELLEN, QUELLEN_VON, QUELLEN_GRUPPE, GERAETE, TEXT_SCHALTER, pruefen, quelleAus, quelleMitKopf,
+                geraetAusKopf, nichtZaehlenKopf, tagesSchluessel, tagesBeginn, tagPlus, istBot, quoten, auswerten, starten, ereignis,
+                quelle, schalterStarten, abgeschaltet };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else wurzel.Zaehlung = api;
 })(typeof window !== 'undefined' ? window : this);

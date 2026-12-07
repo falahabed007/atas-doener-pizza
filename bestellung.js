@@ -30,6 +30,8 @@ const GESPERRTE_FELDER = [
   'stripeAccount', 'stripeGebuehrCent',
   // rechnet die Route selbst
   'total', 'discount', 'coupon',
+  // OPT:ZAEHLUNG – Herkunft: setzt nur der Server nach der Prüfung (zaehlung-server.js)
+  'herkunft',
 ];
 
 /**

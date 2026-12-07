@@ -5,7 +5,11 @@
 // Zahlen und gibt Aufträge; verschickt wird über das Resend-Konto des Ladens.
 //
 //   GET  /api/intern/uebersicht?von=&bis=  Besucher (zaehlung.js), Bestellungen je Tag, Umsatz,
-//                                          Quoten 0…1, Zahlen der Werbe-Einwilligungen
+//                                          Quoten 0…1, Zahlen der Werbe-Einwilligungen; seit
+//                                          08.12.2026 zusätzlich bestellungen.quellen =
+//                                          { <gruppe>: { anzahl, umsatz } } aus dem Feld herkunft
+//                                          der Bestellungen (ohne Feld: "unbekannt"), nur Gruppen
+//                                          mit mindestens einer Bestellung
 //   GET  /api/intern/aktionen              Aktions-Mails, neueste zuerst, höchstens 100
 //   POST /api/intern/aktion/test           genau eine Mail an OWNER_EMAIL (nie eine andere)
 //   POST /api/intern/aktion/senden         Aktion an alle bestätigten Einwilligungen, im Hintergrund
@@ -118,17 +122,25 @@ const anteil = (teil, ganz) => (ganz > 0 ? Math.round((teil / ganz) * 10000) / 1
  * @param {object} o
  *   laden        { name, kurz }   seite  Adresse der Bestellseite
  *   auswertung   Z.auswerten(tage, von, bis, anzahl)
- *   bestellungen [{ createdAt, total }] echte Web-Bestellungen im Zeitraum
+ *   bestellungen [{ createdAt, total, herkunft? }] echte Web-Bestellungen im Zeitraum
  *   werbung      { bestaetigt, offen, abgemeldet }
  */
 function uebersichtBauen({ laden, seite, auswertung, bestellungen, werbung }) {
   const jeTag = new Map();
+  const jeQuelle = new Map();   // OPT:ZAEHLUNG – Bestellungen und Umsatz (Cent) je Herkunft
   let umsatzCent = 0;
   for (const b of bestellungen || []) {
     const tag = Z.tagesSchluessel(b.createdAt);
     jeTag.set(tag, (jeTag.get(tag) || 0) + 1);
-    umsatzCent += Math.round((Number(b.total) || 0) * 100);
+    const cent = Math.round((Number(b.total) || 0) * 100);
+    umsatzCent += cent;
+    const q = typeof b.herkunft === 'string' && Z.QUELLEN.includes(b.herkunft) ? b.herkunft : 'unbekannt';
+    const w = jeQuelle.get(q) || { anzahl: 0, cent: 0 };
+    w.anzahl++; w.cent += cent;
+    jeQuelle.set(q, w);
   }
+  const quellen = {};
+  for (const [q, w] of jeQuelle) quellen[q] = { anzahl: w.anzahl, umsatz: w.cent / 100 };
   const a = auswertung;
   const anzahl = (bestellungen || []).length;
   return {
@@ -138,7 +150,7 @@ function uebersichtBauen({ laden, seite, auswertung, bestellungen, werbung }) {
       summe: a.summe, quellen: a.quellen, geraete: a.geraete,
       tage: a.tage.map(t => ({ tag: t.tag, besuch: t.besuch, warenkorb: t.warenkorb, formular: t.formular, bestellungen: jeTag.get(t.tag) || 0 })),
     },
-    bestellungen: { anzahl, umsatz: umsatzCent / 100 },
+    bestellungen: { anzahl, umsatz: umsatzCent / 100, quellen },
     quoten: { warenkorb: anteil(a.summe.warenkorb, a.summe.besuch), formular: anteil(a.summe.formular, a.summe.besuch),
               bestellung: anteil(anzahl, a.summe.besuch) },
     werbung: { bestaetigt: werbung.bestaetigt || 0, offen: werbung.offen || 0, abgemeldet: werbung.abgemeldet || 0 },
@@ -210,7 +222,7 @@ function mongoSpeicher({ mongoose, Order, werbung }) {
   };
   return {
     besucherTage: z => ZS.tageLesen(mongoose, z),
-    bestellungenIm: z => Order.find({ ...ZS.ECHTE_WEB_BESTELLUNG, createdAt: { $gte: z.start, $lt: z.ende } }).select('createdAt total').lean(),
+    bestellungenIm: z => Order.find({ ...ZS.ECHTE_WEB_BESTELLUNG, createdAt: { $gte: z.start, $lt: z.ende } }).select('createdAt total +herkunft').lean(),
     werbeZahlen: jetzt => werbung.speicher.zahlen(jetzt),
     liste: () => aktionen().find({}).sort({ gesendetAm: -1 }).limit(100).toArray(),
     gibtEs: async id => Boolean(await aktionen().findOne({ _id: id }, { projection: { _id: 1 } })),

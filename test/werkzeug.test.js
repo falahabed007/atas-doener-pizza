@@ -114,9 +114,9 @@ test('Übersicht: Zusammenbau aus der Auswertung von zaehlung.js, Bestellungen j
     { _id: '2026-12-06', e: { besuch: 30, warenkorb: 6, formular: 3 } },
   ];
   const bestellungen = [
-    { createdAt: new Date('2026-12-05T22:30:00Z'), total: 17.49 },   // 23:30 Berlin → 05.12.
-    { createdAt: new Date('2026-12-05T23:30:00Z'), total: 20.1 },    // 00:30 Berlin → 06.12.
-    { createdAt: new Date('2026-12-06T12:00:00Z'), total: 0.3 },
+    { createdAt: new Date('2026-12-05T22:30:00Z'), total: 17.49, herkunft: 'chatgpt' },   // 23:30 Berlin → 05.12.
+    { createdAt: new Date('2026-12-05T23:30:00Z'), total: 20.1 },                          // 00:30 Berlin → 06.12., ohne Feld
+    { createdAt: new Date('2026-12-06T12:00:00Z'), total: 0.3, herkunft: 'chatgpt' },
   ];
   const a = Z.auswerten(tage, '2026-12-04', '2026-12-06', bestellungen.length);
   const u = K.uebersichtBauen({ laden: LADEN, seite: 'https://atas-doener-pizza.com', auswertung: a, bestellungen, werbung: { bestaetigt: 3, offen: 1, abgemeldet: 2 } });
@@ -130,12 +130,19 @@ test('Übersicht: Zusammenbau aus der Auswertung von zaehlung.js, Bestellungen j
     { tag: '2026-12-05', besuch: 10, warenkorb: 4, formular: 2, bestellungen: 1 },
     { tag: '2026-12-06', besuch: 30, warenkorb: 6, formular: 3, bestellungen: 2 },
   ]);
-  assert.deepEqual(u.bestellungen, { anzahl: 3, umsatz: 37.89 });
+  // seit 08.12.2026: Bestellungen und Umsatz je Herkunft, ohne Feld unter "unbekannt"
+  assert.deepEqual(u.bestellungen, { anzahl: 3, umsatz: 37.89, quellen: { chatgpt: { anzahl: 2, umsatz: 17.79 }, unbekannt: { anzahl: 1, umsatz: 20.1 } } });
   assert.deepEqual(u.quoten, { warenkorb: 0.25, formular: 0.125, bestellung: 0.075 });
   assert.deepEqual(u.werbung, { bestaetigt: 3, offen: 1, abgemeldet: 2 });
   const leer = K.uebersichtBauen({ laden: LADEN, seite: 's', auswertung: Z.auswerten([], '2026-12-06', '2026-12-06', 0), bestellungen: [], werbung: {} });
   assert.deepEqual(leer.quoten, { warenkorb: 0, formular: 0, bestellung: 0 });
   assert.deepEqual(leer.werbung, { bestaetigt: 0, offen: 0, abgemeldet: 0 });
+  assert.deepEqual(leer.bestellungen, { anzahl: 0, umsatz: 0, quellen: {} });
+  // unbekannter oder manipulierter Wert in der Datenbank → "unbekannt", nie ein fremder Schlüssel
+  const fremd = K.uebersichtBauen({ laden: LADEN, seite: 's', auswertung: Z.auswerten([], '2026-12-06', '2026-12-06', 2),
+    bestellungen: [{ createdAt: new Date('2026-12-06T12:00:00Z'), total: 5, herkunft: '__proto__' }, { createdAt: new Date('2026-12-06T12:00:00Z'), total: 1, herkunft: 'instagram' }], werbung: {} });
+  assert.deepEqual(fremd.bestellungen.quellen, { unbekannt: { anzahl: 1, umsatz: 5 }, instagram: { anzahl: 1, umsatz: 1 } });
+  assert.deepEqual(Object.keys(u.besucher.quellen), Z.QUELLEN, 'Besucher: alle Gruppen, auch die neuen');
   assert.deepEqual(Object.keys(u), ['laden', 'zeitraum', 'besucher', 'bestellungen', 'quoten', 'werbung']);
 });
 
@@ -159,7 +166,7 @@ function speicherImSpeicher(uhr) {
   return {
     einw, aktionen,
     besucherTage: async () => [{ _id: Z.tagesSchluessel(uhr()), e: { besuch: 4, warenkorb: 2, formular: 1 } }],
-    bestellungenIm: async () => [{ createdAt: uhr(), total: 12.5 }],
+    bestellungenIm: async () => [{ createdAt: uhr(), total: 12.5, herkunft: 'maps' }],
     werbeZahlen: async () => ({ bestaetigt: [...einw.values()].filter(d => d.status === 'bestaetigt').length, offen: 1, abgemeldet: 1 }),
     liste: async () => [...aktionen.values()].sort((a, b) => b.gesendetAm - a.gesendetAm),
     gibtEs: async id => aktionen.has(id),
@@ -275,7 +282,7 @@ test('Routen: ohne oder mit falschem Schlüssel 401, mit Schlüssel JSON und no-
     assert.equal(u.d.zeitraum.bis, '2026-12-06');
     assert.equal(u.d.zeitraum.von, '2026-11-07');
     assert.equal(u.d.besucher.tage.length, 30);
-    assert.deepEqual(u.d.bestellungen, { anzahl: 1, umsatz: 12.5 });
+    assert.deepEqual(u.d.bestellungen, { anzahl: 1, umsatz: 12.5, quellen: { maps: { anzahl: 1, umsatz: 12.5 } } });
     assert.equal(u.d.quoten.bestellung, 0.25);
     assert.deepEqual(u.d.werbung, { bestaetigt: 3, offen: 1, abgemeldet: 1 });
     assert.equal((await t.rufe('/uebersicht?von=2026-13-01')).status, 400);

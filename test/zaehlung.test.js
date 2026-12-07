@@ -36,13 +36,87 @@ test('Quelle: ?von= zuerst, sonst nur die Gruppe des Referrers', () => {
   assert.equal(q('', 'https://www.bing.com/'), 'suche');
   assert.equal(q('', 'https://duckduckgo.com/'), 'suche');
   assert.equal(q('', 'https://www.ecosia.org/'), 'suche');
-  assert.equal(q('', 'https://l.instagram.com/'), 'sozial');
-  assert.equal(q('', 'https://lm.facebook.com/'), 'sozial');
+  assert.equal(q('', 'https://l.instagram.com/'), 'instagram');   // seit 08.12.2026 eigene Gruppe statt „sozial“
+  assert.equal(q('', 'https://lm.facebook.com/'), 'facebook');
   assert.equal(q('', 'https://t.co/abc'), 'sozial');
   assert.equal(q('', 'https://www.lieferando.de/'), 'sonst');
   assert.equal(q('', 'kein url'), 'sonst');
   assert.equal(q('', 'https://notgoogle.example/'), 'sonst');
   assert.ok(Z.QUELLEN.includes(q('', 'https://maps.google.com/')));
+});
+
+test('Neue Gruppen über den Referrer: Maps, KI-Assistenten, Instagram, Facebook, TikTok, WhatsApp', () => {
+  const q = r => Z.quelleAus('', r, 'atas-doener-pizza.com');
+  const faelle = {
+    maps: ['https://maps.google.com/', 'https://maps.google.de/maps?cid=1', 'android-app://com.google.android.apps.maps/', 'https://maps.app.goo.gl/'],
+    gemini: ['https://gemini.google.com/app'],
+    chatgpt: ['https://chatgpt.com/', 'https://chat.openai.com/c/1'],
+    claude: ['https://claude.ai/chat/1'],
+    perplexity: ['https://www.perplexity.ai/search?q=pizza', 'https://perplexity.ai/'],
+    copilot: ['https://copilot.microsoft.com/'],
+    ki: ['https://you.com/', 'https://www.phind.com/', 'https://chat.deepseek.com/', 'https://grok.com/', 'https://www.meta.ai/',
+         'https://chat.mistral.ai/chat', 'https://poe.com/'],
+    instagram: ['https://www.instagram.com/', 'https://l.instagram.com/?u=x', 'android-app://com.instagram.android/'],
+    facebook: ['https://www.facebook.com/', 'https://l.facebook.com/', 'https://lm.facebook.com/', 'https://m.facebook.com/', 'https://fb.com/',
+               'https://fb.me/x', 'https://www.messenger.com/', 'android-app://com.facebook.katana/'],
+    tiktok: ['https://www.tiktok.com/@laden', 'https://vm.tiktok.com/x'],
+    whatsapp: ['https://web.whatsapp.com/', 'https://wa.me/49123', 'android-app://com.whatsapp/'],
+  };
+  for (const [gruppe, liste] of Object.entries(faelle)) {
+    assert.ok(Z.QUELLEN.includes(gruppe), gruppe);
+    for (const r of liste) assert.equal(q(r), gruppe, r);
+  }
+  // alte Gruppen bleiben, wie sie waren
+  assert.equal(q('https://www.google.de/'), 'google');
+  assert.equal(q('https://news.google.com/'), 'google');
+  assert.equal(q('android-app://com.google.android.googlequicksearchbox/'), 'google');
+  assert.equal(q('https://www.bing.com/'), 'suche');
+  assert.equal(q('https://www.youtube.com/'), 'sozial');
+  assert.equal(q('https://www.reddit.com/'), 'sozial');
+  assert.equal(q('https://t.me/x'), 'sozial');
+  assert.equal(q('https://www.lieferando.de/'), 'sonst');
+  assert.equal(q('https://notclaude.ai.example/'), 'sonst');
+  assert.equal(q('https://fakechatgpt.com/'), 'sonst');
+  assert.equal(q(''), 'direkt');
+});
+
+test('utm_source: nur bekannte Werte, ?von= hat Vorrang, unbekannte Werte zählen nicht', () => {
+  const q = (s, r = '') => Z.quelleAus(s, r, 'atas-doener-pizza.com');
+  const faelle = { 'chatgpt.com': 'chatgpt', chatgpt: 'chatgpt', openai: 'chatgpt', perplexity: 'perplexity', claude: 'claude',
+    copilot: 'copilot', gemini: 'gemini', instagram: 'instagram', ig: 'instagram', facebook: 'facebook', fb: 'facebook',
+    tiktok: 'tiktok', whatsapp: 'whatsapp' };
+  for (const [wert, gruppe] of Object.entries(faelle)) {
+    assert.equal(q(`?utm_source=${encodeURIComponent(wert)}`), gruppe, wert);
+    assert.equal(q(`?utm_source=${encodeURIComponent(wert.toUpperCase())}&utm_medium=x`), gruppe, wert + ' groß');
+  }
+  assert.equal(q('?utm_source=chatgpt.com', 'https://www.google.de/'), 'chatgpt', 'utm vor dem Referrer');
+  assert.equal(q('?von=profil&utm_source=chatgpt.com', 'https://chatgpt.com/'), 'profil', '?von= vor allem');
+  assert.equal(q('?von=flyer', 'https://claude.ai/'), 'flyer');
+  assert.equal(q('?utm_source=newsletter', 'https://www.google.de/'), 'google', 'unbekannt: wie ohne utm_source');
+  assert.equal(q('?utm_source=newsletter'), 'direkt');
+  assert.equal(q('?utm_source=__proto__'), 'direkt');
+  assert.equal(q('?utm_source=constructor'), 'direkt');
+  assert.equal(q('?utm_source='), 'direkt');
+});
+
+test('Kopf-Regel: App-Browser ohne Referrer, markierte Links und genauere Gruppen bleiben', () => {
+  const insta = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 312.0.0.22.114 (iPhone14,2; iOS 17_2; de_DE; de; scale=3.00; 1170x2532; 548339486)';
+  const fb = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/445.0.0.35.117;FBBV/1;FBDV/iPhone14,2;FBMD/iPhone;FBSN/iOS;FBSV/17.2;FBSS/3;FBCR/;FBID/phone;FBLC/de_DE;FBOP/5]';
+  const fbAndroid = 'Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/445.0.0.35.117;]';
+  const tiktok = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 musical_ly_32.5.0 JsSdk/2.0 NetType/WIFI Channel/App Store ByteLocale/de Region/DE BytedanceWebview/d8a21c6';
+  const safari = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Mobile/15E148 Safari/604.1';
+  for (const q of ['direkt', 'sonst', 'sozial']) {
+    assert.equal(Z.quelleMitKopf(q, insta), 'instagram', q);
+    assert.equal(Z.quelleMitKopf(q, fb), 'facebook', q);
+    assert.equal(Z.quelleMitKopf(q, fbAndroid), 'facebook', q);
+    assert.equal(Z.quelleMitKopf(q, tiktok), 'tiktok', q);
+    assert.equal(Z.quelleMitKopf(q, safari), q, q);
+    assert.equal(Z.quelleMitKopf(q, undefined), q, q);
+  }
+  for (const q of ['flyer', 'profil', 'insta', 'mail', 'google', 'maps', 'chatgpt', 'whatsapp', 'facebook', 'suche']) {
+    assert.equal(Z.quelleMitKopf(q, insta), q, q + ' bleibt');
+  }
+  assert.equal(Z.quelleMitKopf('tiktok', fb), 'tiktok');
 });
 
 const UA = {
@@ -88,10 +162,19 @@ test('Server: POST /api/zaehlen zählt Gerät aus dem Kopf, nie bei GPC/DNT, Bot
     await senden({ 'User-Agent': UA.iphone, 'DNT': '1' });
     await senden({ 'User-Agent': 'curl/8.0' });
     await senden({ 'User-Agent': UA.iphone }, { e: 'kauf', q: 'flyer' });
+    // neue Gruppen; App-Browser ohne Referrer über den User-Agent (nur geprüft)
+    await senden({ 'User-Agent': UA.iphone }, { e: 'besuch', q: 'chatgpt' });
+    await senden({ 'User-Agent': UA.iphone + ' Instagram 312.0.0.22.114' }, { e: 'besuch', q: 'direkt' });
+    await senden({ 'User-Agent': UA.iphone + ' Instagram 312.0.0.22.114' }, { e: 'besuch', q: 'profil' });
+    await senden({ 'User-Agent': UA.iphone + ' Instagram 312.0.0.22.114', 'Sec-GPC': '1' }, { e: 'besuch', q: 'direkt' });
+    await senden({ 'User-Agent': UA.iphone }, { e: 'besuch', q: 'unbekannt' });
     await new Promise(r => setTimeout(r, 30));
     assert.deepEqual(zaehler, [
       { 'e.besuch': 1, 'q.flyer.besuch': 1, 'g.handy.besuch': 1 },        // g aus dem Rumpf ignoriert, iPhone = handy
       { 'e.warenkorb': 1, 'q.direkt.warenkorb': 1, 'g.desktop.warenkorb': 1 },
+      { 'e.besuch': 1, 'q.chatgpt.besuch': 1, 'g.handy.besuch': 1 },
+      { 'e.besuch': 1, 'q.instagram.besuch': 1, 'g.handy.besuch': 1 },
+      { 'e.besuch': 1, 'q.profil.besuch': 1, 'g.handy.besuch': 1 },       // markierter Link bleibt
     ]);
   } finally { srv.close(); }
 });
@@ -204,4 +287,60 @@ test('Datenschutztext in index.html bleibt ein gültiger JS-Text', () => {
   assert.ok(m, 'LEGAL.datenschutz nicht gefunden');
   const text = JSON.parse(m[1].replace(/\\u003C/g, '\\u003C'));
   assert.match(text, /<h4[^>]*>Besucherzählung ohne Cookies<\/h4>/);
+});
+
+// zaehlung.js wie im Browser laden (ohne module), mit nachgebautem window/document/localStorage
+function imBrowser({ adresse, referrer = '', nichtZaehlen = false }) {
+  const vm = require('node:vm');
+  const u = new URL(adresse);
+  const speicher = new Map(nichtZaehlen ? [['testNichtZaehlen', '1']] : []);
+  const schreiben = [];
+  const gesendet = [];
+  const fenster = {
+    location: { search: u.search, hostname: u.hostname },
+    document: { referrer, readyState: 'complete', addEventListener() {}, querySelectorAll: () => [], body: {} },
+    localStorage: { getItem: k => (speicher.has(k) ? speicher.get(k) : null), setItem: (k, v) => { schreiben.push(k); speicher.set(k, v); },
+                    removeItem: k => { schreiben.push(k); speicher.delete(k); } },
+    navigator: { sendBeacon: (ziel, daten) => { gesendet.push(JSON.parse(daten)); return true; } },
+    URL, URLSearchParams, Intl, Date, JSON, Math, Number, String, Array, Object, Map,
+  };
+  fenster.window = fenster;
+  vm.createContext(fenster);
+  vm.runInContext(fs.readFileSync(path.join(wurzel, 'zaehlung.js'), 'utf8'), fenster);
+  return { Zaehlung: fenster.Zaehlung, gesendet, schreiben };
+}
+
+test('Zaehlung.quelle(): Herkunft dieses Seitenaufrufs, nur im Arbeitsspeicher, bei „nicht zählen“ null', () => {
+  const a = imBrowser({ adresse: 'https://atas-doener-pizza.com/', referrer: 'https://chatgpt.com/' });
+  assert.equal(a.Zaehlung.quelle(), null, 'vor starten()');
+  a.Zaehlung.starten({ backend: 'https://api.example', schluessel: 'testNichtZaehlen' });
+  assert.equal(a.Zaehlung.quelle(), 'chatgpt');
+  assert.deepEqual(a.gesendet, [{ e: 'besuch', q: 'chatgpt' }]);
+  assert.deepEqual(a.schreiben, [], 'nichts im Browser gespeichert');
+
+  const b = imBrowser({ adresse: 'https://atas-doener-pizza.com/?utm_source=chatgpt.com' });
+  b.Zaehlung.starten({ backend: 'https://api.example', schluessel: 'testNichtZaehlen' });
+  assert.equal(b.Zaehlung.quelle(), 'chatgpt');
+
+  const c = imBrowser({ adresse: 'https://atas-doener-pizza.com/?von=profil', referrer: 'https://www.instagram.com/' });
+  c.Zaehlung.starten({ backend: 'https://api.example', schluessel: 'testNichtZaehlen' });
+  assert.equal(c.Zaehlung.quelle(), 'profil');
+
+  const d = imBrowser({ adresse: 'https://atas-doener-pizza.com/', referrer: 'https://claude.ai/', nichtZaehlen: true });
+  d.Zaehlung.starten({ backend: 'https://api.example', schluessel: 'testNichtZaehlen' });
+  assert.equal(d.Zaehlung.quelle(), null, '„nicht zählen“');
+  assert.deepEqual(d.gesendet, []);
+  assert.deepEqual(d.schreiben, []);
+});
+
+test('Anschlussstellen: Herkunft geht in beiden Bestellaufrufen mit (bar, online), nur über herkunftFeld()', () => {
+  assert.equal((index.match(/\.\.\.herkunftFeld\(\),\s+\/\/ OPT:ZAEHLUNG/g) || []).length, 2);
+  assert.match(index, /function herkunftFeld\(\) \{[\s\S]{0,300}typeof Zaehlung\.quelle === 'function'/);   // ältere zaehlung.js im Zwischenspeicher
+  // Stripe und PayPal laufen beide über redirectToOnlinePayment
+  for (const ziel of ["BACKEND_URL + '/api/orders'", "redirectToOnlinePayment('/api/create-stripe-checkout'",
+    "redirectToOnlinePayment('/api/create-paypal-order'"]) assert.ok(index.includes(ziel), ziel);
+  const bar = index.slice(index.indexOf("fetch(BACKEND_URL + '/api/orders'"));
+  assert.match(bar.slice(0, 1200), /\.\.\.herkunftFeld\(\)/, 'Barzahlung');
+  const online = index.slice(index.indexOf('async function redirectToOnlinePayment'));
+  assert.match(online.slice(0, 2500), /\.\.\.herkunftFeld\(\)/, 'Online-Zahlung');
 });
