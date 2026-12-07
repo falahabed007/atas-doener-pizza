@@ -2830,7 +2830,10 @@ function getPageUrl() {
     return loc.origin + loc.pathname;
 }
 
+// Fenster „Dazu noch etwas?“ vor der Kasse: aus (Abed 08.12.2026: nervt). Mit true kommt es zurück.
+window.UPSELL_AKTIV = false;
 function openUpsellModal() {
+    if (!window.UPSELL_AKTIV) { openCheckoutModal(); return; }
     ['upsell-btn-cola','upsell-btn-broetchen','upsell-btn-kaese'].forEach(id => {
         const btn = document.getElementById(id);
         if (btn) { btn.textContent = '+'; btn.style.background = '#e8a020'; btn.disabled = false; btn.dataset.added = '0'; }
