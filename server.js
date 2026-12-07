@@ -967,7 +967,9 @@ app.post('/api/create-stripe-checkout', async (req, res) => {
       ...(direktKonto ? { stripeAccount: direktKonto } : {}),
     });
     await order.save();
-    res.json({ url: session.url, orderNum });
+    // statusToken: Die Seite merkt sich damit „Für nächstes Mal merken“ bis zur bestätigten
+    // Zahlung (merken.js, OPT:MERKEN). Er steht ohnehin in der success_url.
+    res.json({ url: session.url, orderNum, statusToken });
   } catch(e) { console.error(e); res.status(500).json({ message: 'Stripe Fehler: '+e.message }); }
 });
 

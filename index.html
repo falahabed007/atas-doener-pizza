@@ -821,6 +821,35 @@
 </style>
   <!-- Zentrale Backend-Adresse, muss vor allen anderen Skripten stehen -->
   <script src="config.js"></script>
+    <!-- OPT:STIL – Aussehen der Bausteine der Bestellseiten-Optimierung, nur Farbvariablen des Ladens -->
+    <style id="opt-bausteine">
+    /* „Wie letztes Mal“ über der Karte (merken.js) */
+    .wie-letztes-mal { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin: 18px 0 6px; padding: 12px 12px 12px 18px;
+        background: var(--atas-flaeche); border: 1px solid var(--atas-rahmen); border-left: 4px solid var(--atas-akzent); border-radius: 12px; }
+    .wie-letztes-mal[hidden] { display: none; }
+    .wlm-text { flex: 1 1 260px; min-width: 0; margin: 0; color: var(--atas-schrift-leise); font-size: 14.5px; line-height: 1.45; }
+    .wlm-text strong { color: var(--atas-schrift); font-weight: 700; }
+    .wlm-knopf { flex: none; min-height: 42px; padding: 0 18px; border: 0; border-radius: 99px; cursor: pointer;
+        background: var(--atas-akzent); color: var(--atas-auf-akzent); font: 700 14.5px/1 Arial, sans-serif; }
+    .wlm-knopf:hover { background: var(--atas-akzent-2); }
+    .wlm-zu { flex: none; width: 36px; height: 36px; padding: 0; border: 1px solid var(--atas-rahmen); border-radius: 50%;
+        background: transparent; color: var(--atas-schrift); font-size: 14px; line-height: 1; cursor: pointer; }
+    .wlm-zu:hover { background: var(--atas-flaeche-2); }
+    @media (max-width: 720px) {
+        .wie-letztes-mal { padding: 12px 10px 12px 14px; }
+        .wlm-text { flex-basis: calc(100% - 50px); order: 1; }
+        .wlm-zu { order: 2; }
+        .wlm-knopf { order: 3; flex: 1 1 100%; }
+    }
+    /* Häkchen „Für nächstes Mal merken“ im Formular */
+    .merken-feld { margin: 0 0 13px; padding: 12px 14px; border-radius: 9px; background: var(--atas-grund); }
+    .merken-haken { display: flex; align-items: flex-start; gap: 9px; cursor: pointer; line-height: 1.5; font-size: 13px; color: var(--atas-schrift); }
+    .merken-haken input { width: 17px; height: 17px; margin: 2px 0 0; flex: none; accent-color: var(--atas-akzent); cursor: pointer; }
+    .merken-loeschen { margin: 6px 0 0 26px; padding: 4px 0; border: 0; background: none; color: var(--atas-akzent); font: inherit; font-size: 13px;
+        text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .merken-loeschen[hidden] { display: none; }
+    .merken-weg { display: inline-block; margin: 6px 0 0 26px; font-size: 13px; color: var(--atas-gruen); }
+    </style>
 </head>
 <body>
 
@@ -1170,6 +1199,8 @@
     margin-top: 20px; 
   }
 </style>
+    <!-- OPT:VOR-KARTE – Bausteine über der Karte, gefüllt per Skript (merken.js); leer bleiben sie unsichtbar -->
+    <div id="wie-letztes-mal" class="wie-letztes-mal" role="region" aria-label="Wie letztes Mal" hidden></div>
     <!-- KARTE:START – erzeugt aus Menue/menu.json von karte-einsetzen.js, nicht von Hand aendern -->
     <h2 class="category-title" id="mittagsangebote">Mittags Menü</h2>
     <p class="category-note">Von Mo bis Fr, 11:30 bis 14:30 Uhr. Nur zur Abholung, keine Lieferung.</p>
@@ -2447,6 +2478,15 @@ function toggleMobileMenu() {
 
         <div id="final-summary" style="background:var(--atas-grund);padding:14px;border-radius:10px;margin-bottom:14px;font-size:13px;line-height:1.8;border:1px dashed var(--atas-rahmen);"></div>
 
+        <!-- OPT:MERKEN – auf Wunsch Adresse und Bestellung auf diesem Gerät merken (merken.js) -->
+        <div class="merken-feld">
+          <label class="merken-haken">
+            <input type="checkbox" id="c-merken" name="merken">
+            <span>Für nächstes Mal merken: Adresse und Bestellung auf diesem Gerät speichern</span>
+          </label>
+          <button type="button" id="c-merken-loeschen" class="merken-loeschen" hidden>Gemerkte Daten löschen</button>
+        </div>
+
         <!-- AGB + Datenschutz Pflicht-Checkboxen -->
         <div style="background:var(--atas-grund);border-radius:9px;padding:13px 14px;margin-bottom:13px;">
           <label style="display:flex;align-items:flex-start;gap:9px;margin-bottom:9px;cursor:pointer;line-height:1.5;">
@@ -2860,6 +2900,7 @@ async function processOrder() {
 
             const data = await response.json();
             if (data.url) {
+                if (window.Merken && Merken.vorDerZahlung) Merken.vorDerZahlung(data.statusToken);   // OPT:MERKEN
                 window.location.href = data.url;
             } else {
                 alert('Fehler beim Erstellen der Zahlung: ' + (data.error || data.message || 'Unbekannter Fehler'));
@@ -2909,6 +2950,7 @@ async function processOrder() {
         const barData = await barResp.json();
         if (barData.orderNum) orderId = '#' + barData.orderNum;
         const barToken = barData.statusToken || (barData.order && barData.order.statusToken) || null;
+        if (window.Merken && Merken.nachBestellung) Merken.nachBestellung();   // OPT:MERKEN
         closeCheckoutModal();
         // Ab hier wartet der Kunde auf die Annahme durch das Restaurant.
         starteWarten({ t: barToken, mode: barMode, email: email, num: orderId,
@@ -3014,6 +3056,7 @@ async function warteTick() {
     if (!res.ok) return;                // 5xx: spaeter noch einmal versuchen
     let d;
     try { d = await res.json(); } catch(e) { return; }
+    if (window.Merken && Merken.zahlungsstand) Merken.zahlungsstand(d, warteDaten.t);   // OPT:MERKEN
 
     if (d.status === 'awaiting_payment') {
         zeigeBestellZustand('', 'Zahlung wird geprüft…',
@@ -3158,6 +3201,7 @@ window.addEventListener('load', async () => {
     if (params.get('payment') === 'cancelled') {
         window.history.replaceState({}, document.title, window.location.pathname);
         resetOrderButton();
+        if (window.Merken && Merken.zahlungAbgebrochen) Merken.zahlungAbgebrochen();   // OPT:MERKEN
         showStripeCancelBanner();
         return;
     }
@@ -6087,6 +6131,14 @@ body.modal-open {
   async function uebernehmen() {
     const g = lesen();
     if (!g) return;
+    await inWarenkorb(g);
+  }
+
+  // OPT:MERKEN – derselbe Weg für die Leiste „Wie letztes Mal“ (merken.js): items wie bei
+  // „Erneut bestellen“, Preise aus der heutigen Karte, Weggefallenes wird gemeldet
+  Nachbestellen.inWarenkorb = function(items, art) { return inWarenkorb({ items: items, art: art }); };
+
+  async function inWarenkorb(g) {
 
     // Ausverkauft und Bestellarten vom Server, wie beim normalen Laden der Seite
     const antworten = await Promise.all([holen('/api/availability'), holen('/api/status')]);
@@ -6144,6 +6196,32 @@ body.modal-open {
 <script src="zaehlung.js"></script>
 <script>
   if (window.Zaehlung) Zaehlung.starten({ backend: window.FLUEVATE_BACKEND, schluessel: 'atasNichtZaehlen' });
+</script>
+
+<!-- OPT:MERKEN – „Wie letztes Mal“ über der Karte und „Für nächstes Mal merken“ im Formular -->
+<script src="merken.js"></script>
+<script>
+  if (window.Merken) {
+    Merken.starten({
+      schluessel: 'atasGemerkt',
+      backend: window.FLUEVATE_BACKEND,
+      korb: function() { return warenkorb; },
+      art: function() { return currentSelection === 'delivery' ? 'lieferung' : 'abholung'; },
+      felder: { vorname: 'c-vorname', nachname: 'c-nachname', telefon: 'c-telefon', email: 'c-email',
+                strasse: 'c-strasse', hausnummer: 'c-hausnummer', ort: 'c-stadt', zahlung: 'c-zahlung' },
+      haken: 'c-merken', loeschen: 'c-merken-loeschen', leiste: 'wie-letztes-mal',
+      inWarenkorb: function(items, art) { return Nachbestellen.inWarenkorb(items, art); }
+    });
+    // Nach dem Kundenkonto vorbelegen (Profil geht vor), nur leere Felder
+    document.addEventListener('DOMContentLoaded', function() {
+      var vorher = window.openCheckoutModal;
+      window.openCheckoutModal = function() {
+        var r = vorher.apply(this, arguments);
+        if (Merken.formularGeoeffnet) Merken.formularGeoeffnet();
+        return r;
+      };
+    });
+  }
 </script>
 
 <script>
