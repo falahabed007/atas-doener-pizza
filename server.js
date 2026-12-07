@@ -459,6 +459,9 @@ app.post('/api/account/reorder/:orderId', customerAuth, async (req, res) => {
 // POST /api/zaehlen (Tagessummen) und GET /api/admin/besucher (Auswertung)
 require('./zaehlung-server')(app, { express, mongoose, auth, Order });
 
+// OPT:BELIEBT – GET /api/beliebt: Namen der meistbestellten Gerichte, ohne Zahlen (beliebt-server.js)
+require('./beliebt-server')(app, { Order, menuDatei: path.join(__dirname, 'Menue', 'menu.json') });
+
 // ═══════════════════════════════════════════════════════════════
 // PUBLIC ROUTES
 // ═══════════════════════════════════════════════════════════════

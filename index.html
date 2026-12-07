@@ -865,6 +865,30 @@
     .zahlart-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .zahlart-text strong { font-size: 15px; font-weight: 700; color: var(--atas-schrift); }
     .zahlart-text small { font-size: 12.5px; color: var(--atas-schrift-leise); }
+    /* „Beliebt“ vor der ersten Kategorie (beliebt.js), Karten im Stil der Produktkarten, am Handy wischbar */
+    .beliebt { margin: 24px 0 0; min-width: 0; }
+    .beliebt[hidden] { display: none; }
+    .beliebt-titel { color: var(--atas-akzent); border-bottom: 2px solid var(--atas-rahmen); padding-bottom: 12px; margin: 0 0 16px; font-size: 1.4rem; font-weight: 700; }
+    .beliebt-reihe { display: flex; gap: 12px; margin: 0; padding: 2px 2px 10px; list-style: none; overflow-x: auto; overscroll-behavior-x: contain;
+        scroll-snap-type: x proximity; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+    .beliebt-reihe li { flex: 0 0 auto; width: min(240px, 72vw); scroll-snap-align: start; }
+    .beliebt-karte { display: flex; flex-direction: column; gap: 6px; width: 100%; height: 100%; min-height: 132px; padding: 14px 14px 12px; box-sizing: border-box;
+        border: 1px solid var(--atas-akzent); border-radius: 12px; background: var(--atas-grund); color: var(--atas-schrift);
+        text-align: left; font: inherit; cursor: pointer; transition: box-shadow .2s, transform .15s; }
+    .beliebt-karte:hover { box-shadow: 0 8px 28px rgba(0,0,0,0.13); transform: translateY(-3px); }
+    .beliebt-kat { color: var(--atas-akzent); font: 700 11px/1.2 Arial, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+    .beliebt-kat:empty { display: none; }
+    .beliebt-kopf { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+    .beliebt-nr { flex: none; font-size: 0.72rem; font-weight: 700; color: var(--atas-auf-akzent); background: var(--atas-akzent); border-radius: 4px; padding: 1px 6px; line-height: 1.6; }
+    .beliebt-nr:empty { display: none; }
+    .beliebt-name { min-width: 0; font: 600 0.95rem/1.35 Arial, sans-serif; color: var(--atas-akzent); overflow-wrap: anywhere; }
+    .beliebt-desc { color: var(--atas-schrift-leise); font-size: 13px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .beliebt-desc:empty { display: none; }
+    .beliebt-fuss { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 6px; }
+    .beliebt-preis { font: 700 15px/1.2 Arial, sans-serif; color: var(--atas-akzent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .beliebt-plus { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+        background: var(--atas-akzent); color: var(--atas-auf-akzent); font: 400 1.3rem/1 Arial, sans-serif; transition: all .15s; }
+    .beliebt-karte:hover .beliebt-plus { background: var(--atas-akzent-2); transform: scale(1.12); }
     </style>
 </head>
 <body>
@@ -1217,6 +1241,8 @@
 </style>
     <!-- OPT:VOR-KARTE – Bausteine über der Karte, gefüllt per Skript (merken.js); leer bleiben sie unsichtbar -->
     <div id="wie-letztes-mal" class="wie-letztes-mal" role="region" aria-label="Wie letztes Mal" hidden></div>
+    <!-- OPT:BELIEBT – meistbestellte Gerichte (beliebt.js); ohne Daten bleibt der Abschnitt weg -->
+    <section id="beliebt" class="beliebt" aria-label="Beliebt" hidden></section>
     <!-- KARTE:START – erzeugt aus Menue/menu.json von karte-einsetzen.js, nicht von Hand aendern -->
     <h2 class="category-title" id="mittagsangebote">Mittags Menü</h2>
     <p class="category-note">Von Mo bis Fr, 11:30 bis 14:30 Uhr. Nur zur Abholung, keine Lieferung.</p>
@@ -6235,6 +6261,11 @@ body.modal-open {
     bevorzugt: function() { return window.Merken && Merken.gemerkteZahlart ? Merken.gemerkteZahlart() : ''; },
     angetippt: function() { if (window.Merken && Merken.zahlartAngefasst) Merken.zahlartAngefasst(); }
   });
+</script>
+<!-- OPT:BELIEBT – meistbestellte Gerichte vor der ersten Kategorie -->
+<script src="beliebt.js"></script>
+<script>
+  if (window.Beliebt) Beliebt.starten({ backend: window.FLUEVATE_BACKEND, abschnitt: 'beliebt' });
 </script>
 <!-- OPT:MERKEN – „Wie letztes Mal“ über der Karte und „Für nächstes Mal merken“ im Formular -->
 <script src="merken.js"></script>
