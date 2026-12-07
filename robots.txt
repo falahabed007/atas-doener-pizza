@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://atas-doener-pizza.com/sitemap.xml

@@ -26,6 +26,24 @@
   "aufsichtsbehoerde": "Stadt Beckum, Fachbereich Recht, Sicherheit und Ordnung, Weststraße 46, 59269 Beckum",
   "_email": "Kontaktadresse des Betriebs. Gehoert ins Impressum und in RESTAURANT_EMAIL, aber nicht in EMAIL_FROM - der Absender muss auf der eigenen Domain liegen, sonst verwirft Resend ihn.",
   "_rabatt": "Keine Rabattaktion. Der Code ist ein Platzhalter; RABATT_AKTIV steht auf false.",
+  "email": "Atasdoner2@gmail.com",
+  "_oeffnungszeiten_tage": "Aus OEFFNUNG in server.js (Karte vom 30.10.2026, vom Betreiber bestätigt): Mo-Do 11:30-21:00, Fr 11:30-22:00, Sa/So 12:00-22:00, kein Ruhetag. Feiertage laufen dort wie Sonntag (FEIERTAGE-Liste), das kennt die Google-Angabe nicht. email: Kontaktadresse aus Impressum und AGB.",
+  "oeffnungszeiten_tage": {
+    "mo": [["11:30", "21:00"]], "di": [["11:30", "21:00"]], "mi": [["11:30", "21:00"]], "do": [["11:30", "21:00"]],
+    "fr": [["11:30", "22:00"]], "sa": [["12:00", "22:00"]], "so": [["12:00", "22:00"]]
+  },
+  "_lieferorte": "Aus den Liefergebieten in server.js und AREA_CONFIG in index.html (gleiche Werte, auch AGB 12.2).",
+  "lieferorte": [
+    { "ort": "Beckum", "mbw": 20, "gebuehr": 2 },
+    { "ort": "Roland", "mbw": 20, "gebuehr": 2 },
+    { "ort": "Neubeckum", "mbw": 30, "gebuehr": 3 },
+    { "ort": "Vellern", "mbw": 30, "gebuehr": 3 }
+  ],
+  "abholung": true,
+  "_seo": "Für seo-einsetzen.js (Titel, Beschreibung, Restaurant-Angaben für Google). kueche: Hauptgruppen der Karte (Menue/menu.json), die erste steht im Titel. Ein Foto für Vorschaubilder (og:image) gibt es im Repo nicht, darum fehlt seo.bild. Ein Logo als Datei gibt es auch nicht (Kopf der Seite ist Text), darum zeigen die App-Symbole von app-symbole.py den Anfangsbuchstaben auf palette.akzent. Die Nummer im Impressum (formal keine USt-IdNr.) geht nirgends in die Google-Angaben. Fehlt ein Wert oder beginnt er mit FEHLT_, lässt der Generator die Angabe weg und meldet es.",
+  "seo": {
+    "kueche": ["Döner", "Pizza", "Pide", "Lahmacun"]
+  },
   "_palette": "Von der neuen gedruckten Karte vom 30.09.2026 abgenommen (PDF 'ATAS TEMP new Layout'), ersetzt die bisherige dunkle Gold/Orange-Palette: helles warmes Beige als Grund, dunkles Bordeaux/Weinrot fuer Kategorieueberschriften, Preise und das Kontakt-Panel, Creme fuer die Schrift auf dem Bordeaux. Hex-Werte sind aus dem PDF-Text abgeschaetzt, nicht pixelgenau abgetastet - nach dem Lauf von erscheinungsbild.js per Screenshot gegen das PDF gegengeprueft (Kontraste bestehen alle die 4.5:1/3:1-Schwellen).",
   "palette": {
     "dunkel": false,
