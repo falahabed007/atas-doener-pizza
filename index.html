@@ -19,6 +19,8 @@
     <meta property="og:url" content="https://atas-doener-pizza.com/">
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#6d1220">
+    <link rel="icon" href="img/app/symbol-192.png" sizes="192x192" type="image/png">
+    <link rel="apple-touch-icon" href="img/app/apple-touch-icon.png">
     <meta name="apple-mobile-web-app-title" content="ATAS">
     <script type="application/ld+json">
     {
@@ -889,6 +891,11 @@
     .beliebt-plus { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
         background: var(--atas-akzent); color: var(--atas-auf-akzent); font: 400 1.3rem/1 Arial, sans-serif; transition: all .15s; }
     .beliebt-karte:hover .beliebt-plus { background: var(--atas-akzent-2); transform: scale(1.12); }
+    /* Tipp im Bestätigungsfenster (app-tipp.js) */
+    .app-tipp { margin: -6px 0 18px; padding: 12px 14px; border: 1px dashed var(--atas-rahmen); border-radius: 10px; text-align: left;
+        font-size: 13px; line-height: 1.5; color: var(--atas-schrift-leise); }
+    .app-tipp[hidden] { display: none; }
+    .app-tipp strong { color: var(--atas-schrift); }
     </style>
 </head>
 <body>
@@ -2398,6 +2405,8 @@ function toggleMobileMenu() {
             <div id="dankeOrderId" style="font-size:22px; font-weight:bold; color:var(--atas-akzent);"></div>
         </div>
         <div id="dankeText" style="background:var(--atas-flaeche); border-radius:10px; padding:14px; margin-bottom:20px; color:var(--atas-schrift); font-size:13.5px; line-height:1.6; text-align:left;"></div>
+        <!-- OPT:APP – Tipp „als Symbol auf den Startbildschirm“ (app-tipp.js), nicht wenn die Seite schon als App läuft -->
+        <p id="app-tipp" class="app-tipp" hidden></p>
         <button id="dankeCloseBtn" onclick="dankeSchliessen()" style="display:none; background:var(--atas-akzent); color:var(--atas-auf-akzent); border:none; border-radius:10px; padding:14px 30px; font-size:15px; font-weight:bold; cursor:pointer; width:100%;">
             Alles klar, danke!
         </button>
@@ -3063,6 +3072,7 @@ function zeigeWarten() {
 }
 
 function starteWarten(daten) {
+    if (window.AppTipp) AppTipp.zeigen();   // OPT:APP
     warteDaten = daten;
     warteStart = Date.now();
     document.getElementById('dankeOrderId').textContent = daten && daten.num ? '#' + String(daten.num).replace(/^#/, '') : '–';
@@ -3116,6 +3126,7 @@ async function warteTick() {
             'Zahlung wird geprüft…', '');
     } else if (d.status === 'cancelled') {
         stoppeWarten();
+        if (window.AppTipp) AppTipp.verbergen();   // OPT:APP
         const grund = d.cancelReason ? '<br><br>Grund: <em>' + d.cancelReason + '</em>' : '';
         zeigeBestellZustand('', 'Bestellung abgelehnt',
             'Leider konnte deine Bestellung nicht angenommen werden.' + grund
@@ -6266,6 +6277,11 @@ body.modal-open {
 <script src="beliebt.js"></script>
 <script>
   if (window.Beliebt) Beliebt.starten({ backend: window.FLUEVATE_BACKEND, abschnitt: 'beliebt' });
+</script>
+<!-- OPT:APP – Tipp „als Symbol auf den Startbildschirm“ nach der Bestellung (Manifest und Symbole im SEO-Block) -->
+<script src="app-tipp.js"></script>
+<script>
+  if (window.AppTipp) AppTipp.starten({ ziel: 'app-tipp' });
 </script>
 <!-- OPT:MERKEN – „Wie letztes Mal“ über der Karte und „Für nächstes Mal merken“ im Formular -->
 <script src="merken.js"></script>
