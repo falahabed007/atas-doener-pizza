@@ -128,16 +128,14 @@ app.options('*', cors(corsOptions));
 app.use('/api/stripe-webhook', express.raw({ type: 'application/json' }));
 app.use(express.json());
 
-// ─── Statische HTML-Dateien (kein Cache) ─────────────────────────
+// ─── Keine statischen Dateien vom Server ─────────────────────────
+// Die Seite kommt von GitHub Pages (atas-doener-pizza.com). Früher stand hier
+// express.static(__dirname): Das gab über die api-Adresse den ganzen Repo-Ordner heraus
+// (server.js, stammdaten.json, abrechnung.js, Menue/, test/). Weder die Seite noch die Mails,
+// die Kassen-App (Sunmi) oder Stripe brauchen Dateien von hier. Die Seiten nach dem Klick in
+// einer Werbe-Mail (werbung-server.js) zeigen kein Bild, nur den Ladennamen (kein Logo als
+// Datei). Nicht wieder einbauen (test/kein-quelltext.test.js).
 const path = require('path');
-app.use(express.static(path.join(__dirname), {
-  etag: false,
-  setHeaders: (res, filePath) => {
-    if (filePath.endsWith('.html')) {
-      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-    }
-  }
-}));
 
 // ─── MongoDB ─────────────────────────────────────────────────────
 if (!process.env.MONGODB_URI) {
