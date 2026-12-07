@@ -183,3 +183,25 @@ test('Anschlussstellen: Seite meldet drei Ereignisse, liest nichts über das Ger
   const srv = fs.readFileSync(path.join(wurzel, 'zaehlung-server.js'), 'utf8');
   assert.doesNotMatch(srv, /req\.ip|x-forwarded-for|console\.log/i);
 });
+
+test('Knopf „Besuche von diesem Gerät nicht zählen“ an allen drei Stellen des Datenschutztexts', () => {
+  const lies = f => fs.readFileSync(path.join(wurzel, f), 'utf8');
+  for (const [datei, html] of [['index.html', index], ['datenschutz.html', lies('datenschutz.html')], ['account.html', lies('account.html')]]) {
+    assert.match(html, /<button type=["']button["'] data-zaehlung-schalter=["']{2}[^>]*>Besuche von diesem Gerät nicht zählen<\\?\/button>/, datei);
+    assert.match(html, /<script src="zaehlung\.js"><\/script>/, datei);
+    if (datei !== 'index.html') assert.match(html, /Zaehlung\.schalterStarten\(\{ schluessel: 'atasNichtZaehlen' \}\)/, datei);
+    assert.match(html, /„Global Privacy Control“ oder „Do Not Track“/, datei);
+    // im Abschnitt „Speicherung im Browser“, als eigene Ergänzung gekennzeichnet
+    for (const k of ['atasNichtZaehlen', 'atasGemerkt', 'atasGemerktOffen', 'atasWartendeBestellung'])
+      assert.ok(html.includes(k), `${datei}: ${k}`);
+    assert.match(html, /eigene Ergänzung, nicht eRecht24-Generator \(Bestellseiten-Optimierung\)/, datei);
+  }
+  assert.deepEqual(Z.TEXT_SCHALTER, { aus: 'Besuche von diesem Gerät nicht zählen', an: 'Besuche von diesem Gerät wieder zählen' });
+});
+
+test('Datenschutztext in index.html bleibt ein gültiger JS-Text', () => {
+  const m = /LEGAL\.datenschutz = \{\n\s*title: "[^"]*",\n\s*text:\s*("(?:[^"\\]|\\.)*")\n\};/.exec(index);
+  assert.ok(m, 'LEGAL.datenschutz nicht gefunden');
+  const text = JSON.parse(m[1].replace(/\\u003C/g, '\\u003C'));
+  assert.match(text, /<h4[^>]*>Besucherzählung ohne Cookies<\/h4>/);
+});
