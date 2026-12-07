@@ -828,5 +828,8 @@ if (!window.FLUEVATE_BACKEND) {
   </div>
 </div>
 
+<!-- OPT:ZAEHLUNG – nur der Knopf „Besuche von diesem Gerät nicht zählen“ im Datenschutztext (zaehlung.js) -->
+<script src="zaehlung.js"></script>
+<script>if (window.Zaehlung) Zaehlung.schalterStarten({ schluessel: 'atasNichtZaehlen' });</script>
 </body>
 </html>

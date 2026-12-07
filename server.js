@@ -455,6 +455,10 @@ app.post('/api/account/reorder/:orderId', customerAuth, async (req, res) => {
   }
 });
 
+// OPT:ZAEHLUNG – Besucherzählung ohne Cookies (zaehlung-server.js):
+// POST /api/zaehlen (Tagessummen) und GET /api/admin/besucher (Auswertung)
+require('./zaehlung-server')(app, { express, mongoose, auth, Order });
+
 // ═══════════════════════════════════════════════════════════════
 // PUBLIC ROUTES
 // ═══════════════════════════════════════════════════════════════
