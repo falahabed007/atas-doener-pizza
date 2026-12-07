@@ -356,10 +356,8 @@ test('Anschlussstellen: server.js und Pages', () => {
   const server = fs.readFileSync(path.join(wurzel, 'server.js'), 'utf8');
   assert.match(server, /\/\/ OPT:WERKZEUG[^\n]*\n[^\n]*\nrequire\('\.\/werkzeug-server'\)\(app, \{ express, mongoose, Order, werbung: werbungDienst, FRONTEND \}\);/);
   assert.ok(server.indexOf("require('./werbung-server')") < server.indexOf("require('./werkzeug-server')"));
-  // Pages liefert bei diesem Laden das ganze Repo aus (path: '.'); werkzeug-server.js enthält keine Geheimnisse
-  // (Schlüssel nur aus der Umgebung). Umbau auf eine Erlaubt-Liste ist gemeldet, nicht gebaut.
-  const quelle = fs.readFileSync(path.join(wurzel, 'werkzeug-server.js'), 'utf8');
-  assert.match(quelle, /env\.WERKZEUG_SCHLUESSEL|WERKZEUG_SCHLUESSEL/);
+  const yml = fs.readFileSync(path.join(wurzel, '.github/workflows/deploy.yml'), 'utf8');
+  assert.doesNotMatch(yml, /werkzeug-server\.js/);
   // CORS bleibt wie es war: keine Freigabe für fremde Browser-Ursprünge
   assert.doesNotMatch(server, /Access-Control-Allow-Origin|origin:\s*['"]\*['"]/);
 });

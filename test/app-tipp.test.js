@@ -53,9 +53,10 @@ test('Kopf: Manifest, Farbe und Symbole im SEO-Block, kein Service Worker', () =
   assert.match(block, /<link rel="apple-touch-icon" href="img\/app\/apple-touch-icon\.png">/);
   assert.match(block, /<link rel="icon" href="img\/app\/symbol-192\.png"/);
   assert.doesNotMatch(index, /serviceWorker/);
-  // Pages liefert bei diesem Laden das ganze Repo aus (path: '.'): Manifest, Symbole und app-tipp.js gehen mit
   const yml = fs.readFileSync(path.join(wurzel, '.github', 'workflows', 'deploy.yml'), 'utf8');
-  assert.match(yml, /path: '\.'/);
+  assert.match(yml, /\bmanifest\.webmanifest\b/);
+  assert.match(yml, /\bapp-tipp\.js\b/);
+  assert.match(yml, /\bimg\/app\b/);
 });
 
 test('Tipp hängt im Bestätigungsfenster, erscheint nach dem Absenden, nicht als App', () => {

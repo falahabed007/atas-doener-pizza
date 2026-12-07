@@ -27,10 +27,33 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
+      # Nur veroeffentlichen, was die vier Seiten im Browser laden. Servercode,
+      # package.json, Tests, Skripte, stammdaten.json, Menue/, karte.tsv und
+      # render.yaml bleiben draussen. Laedt eine Seite eine neue Datei, gehoert sie
+      # hier dazu (test/pages.test.js prueft das). Fehlt eine Datei, bricht cp den
+      # Lauf ab. Dateien und Ordner werden mit ihrem Pfad kopiert
+      # (img/app -> _site/img/app, img/erecht24-siegel-impressum.png -> _site/img/).
+      - name: Seite zusammenstellen (Erlaubt-Liste)
+        run: |
+          set -euo pipefail
+          mkdir _site
+          for f in index.html account.html impressum.html datenschutz.html \
+                   config.js nachbestellen.js CNAME img/erecht24-siegel-impressum.png \
+                   zaehlung.js robots.txt sitemap.xml merken.js formular.js beliebt.js \
+                   app-tipp.js manifest.webmanifest werbung.js; do
+            mkdir -p "_site/$(dirname "$f")"
+            cp "$f" "_site/$f"
+          done
+          for d in img/app fonts vendor; do
+            mkdir -p "_site/$d"
+            cp -R "$d/." "_site/$d/"
+          done
+          find _site -type f | sort
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: '.'
+          path: '_site'
 
       - name: Deploy to GitHub Pages
         id: deployment

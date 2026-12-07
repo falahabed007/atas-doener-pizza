@@ -125,8 +125,7 @@ test('Repo: index.html, robots.txt, sitemap.xml und manifest.webmanifest sind au
   // Die Nummer im Impressum ist formal keine USt-IdNr.: nie in den Google-Angaben
   const block = index.slice(index.indexOf('<!-- SEO:START'), index.indexOf(G.ENDE));
   assert.doesNotMatch(block, /DE49256708416|vatID|taxID/);
-  // Pages liefert bei diesem Laden das ganze Repo aus (path: '.'), robots.txt, sitemap.xml und
-  // manifest.webmanifest gehen damit ohne eigene Liste mit
   const yml = fs.readFileSync(path.join(wurzel, '.github', 'workflows', 'deploy.yml'), 'utf8');
-  assert.match(yml, /path: '\.'/);
+  for (const f of ['robots.txt', 'sitemap.xml', 'manifest.webmanifest']) assert.match(yml, new RegExp(`\\b${f.replace('.', '\\.')}\\b`), f);
+  assert.doesNotMatch(/for f in ([\s\S]*?); do/.exec(yml)[1], /seo-einsetzen\.js|stammdaten\.json/);
 });

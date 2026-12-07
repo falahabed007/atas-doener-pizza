@@ -282,8 +282,8 @@ test('Anschlussstellen: Seite, Server, Pages', () => {
   // Wachhund; PayPal: Capture, Webhook)
   assert.equal((server.match(/werbungDienst\.nachBestellung\(/g) || []).length, 7);
   assert.doesNotMatch(server, /await werbungDienst\.nachBestellung/);
-  // Pages liefert bei diesem Laden das ganze Repo aus (path: '.'): werbung.js geht mit (Umbau der Liste nur gemeldet)
-  assert.match(yml, /path: '\.'/);
+  assert.match(yml, /\bwerbung\.js\b/);
+  assert.doesNotMatch(yml, /werbung-server\.js/);
   // Abschnitt im Datenschutztext an allen drei Stellen, auf den „Datenschutzerklärung“ springt
   assert.match(lies('datenschutz.html'), new RegExp('<h3>' + W.TEXTE.datenschutzAbschnitt + '</h3>'));
   for (const f of ['index.html', 'account.html']) {
