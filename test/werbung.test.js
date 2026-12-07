@@ -121,6 +121,9 @@ test('Seite nach dem Klick: Ladenfarben, Knopf als Formular, kein Skript, keine 
   const urls = [...s.matchAll(/(?:href|src|action)="([^"]+)"/g)].map(x => x[1]);
   assert.deepEqual(urls.filter(u => /^(https?:)?\/\//.test(u) && u !== 'https://atas-doener-pizza.com'), []);
   assert.match(W.seite({ laden: LADEN, art: 'gibt-es-nicht', zurueck: '/' }), /Das hat nicht geklappt/);
+  // ATAS: Der Server liefert keine Dateien aus – die Seite verweist auf keine (kein Logo, kein Symbol)
+  assert.doesNotMatch(W.seite({ laden: LADEN, art: 'bestaetigt', zurueck: '/', logo: LADEN.logo }), /<img|rel="icon"|favicon/);
+  assert.equal(LADEN.logo, '');
   assert.match(W.seite({ laden: LADEN, art: 'ungueltig', zurueck: '/' }), /Dieser Link ist abgelaufen oder ungültig\. Es wurde nichts angemeldet\./);
   assert.match(W.seite({ laden: LADEN, art: 'abmeldenUngueltig', zurueck: '/' }), /schreiben Sie an Atasdoner2@gmail\.com\./);
   assert.match(W.seite({ laden: LADEN, art: 'abgemeldet', zurueck: '/' }), /<h1>Sie sind abgemeldet\.<\/h1>[\s\S]*Aus Versehen abgemeldet\?/);

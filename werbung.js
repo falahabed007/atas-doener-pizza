@@ -349,6 +349,8 @@ ${inhalt}
    *   art      Schlüssel in TEXTE.seiten
    *   formular Ziel eines POST-Knopfs, sonst keiner
    */
+  // ATAS: ohne <link rel="icon">. Der Server liefert keine Dateien aus (kein Quelltext über die
+  // api-Adresse, test/kein-quelltext.test.js), ein Verweis auf /favicon.svg ginge ins Leere (404).
   function seite({ laden, art, zurueck, formular, link, logo }) {
     const S = TEXTE.seiten[art] || TEXTE.seiten.fehler;
     const p = Object.assign({ grund: '#f6f2e9', flaeche: '#fcfaf4', rahmen: '#d6d1c5', schrift: '#24251e',
@@ -365,7 +367,6 @@ ${inhalt}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <title>${maskieren(S.titel)} – ${maskieren(laden.name)}</title>
 <style>
   *{box-sizing:border-box}
