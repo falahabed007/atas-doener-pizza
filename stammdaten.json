@@ -45,12 +45,13 @@
     "kueche": ["Döner", "Pizza", "Pide", "Lahmacun"]
   },
   "_palette": "Von der neuen gedruckten Karte vom 30.09.2026 abgenommen (PDF 'ATAS TEMP new Layout'), ersetzt die bisherige dunkle Gold/Orange-Palette: helles warmes Beige als Grund, dunkles Bordeaux/Weinrot fuer Kategorieueberschriften, Preise und das Kontakt-Panel, Creme fuer die Schrift auf dem Bordeaux. Hex-Werte sind aus dem PDF-Text abgeschaetzt, nicht pixelgenau abgetastet - nach dem Lauf von erscheinungsbild.js per Screenshot gegen das PDF gegengeprueft (Kontraste bestehen alle die 4.5:1/3:1-Schwellen).",
+  "_palette_stand": "Seit dem neuen Erscheinungsbild (Entwurf V4, Dezember 2026): Beige als Grund heller gezogen, damit es auf grossen Flaechen nicht gelb und dunkel wirkt; Akzent bleibt Bordeaux. Dunkler Kopf und Fuss (Bordeaux-Schwarz #1d0b10, Creme, Sand) stehen fest im Block design-atas von index.html. Die bisherigen Werte: grund #e6d6b8, flaeche #f1e5c9, flaeche_2 #dcc9a0, rahmen #b99a68.",
   "palette": {
     "dunkel": false,
-    "grund": "#e6d6b8",
-    "flaeche": "#f1e5c9",
-    "flaeche_2": "#dcc9a0",
-    "rahmen": "#b99a68",
+    "grund": "#f4ecdd",
+    "flaeche": "#fbf6ea",
+    "flaeche_2": "#ece0c8",
+    "rahmen": "#d8c6a5",
     "schrift": "#2a1210",
     "schrift_leise": "#6b5644",
     "akzent": "#6d1220",

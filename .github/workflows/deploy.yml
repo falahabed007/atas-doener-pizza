@@ -33,6 +33,8 @@ jobs:
       # hier dazu (test/pages.test.js prueft das). Fehlt eine Datei, bricht cp den
       # Lauf ab. Dateien und Ordner werden mit ihrem Pfad kopiert
       # (img/app -> _site/img/app, img/erecht24-siegel-impressum.png -> _site/img/).
+      # Aus den Bildordnern unter "for b" gehen nur die .webp-Bilder hinaus, nicht die
+      # Quellenliste QUELLEN.md daneben.
       - name: Seite zusammenstellen (Erlaubt-Liste)
         run: |
           set -euo pipefail
@@ -40,13 +42,17 @@ jobs:
           for f in index.html account.html impressum.html datenschutz.html \
                    config.js nachbestellen.js CNAME img/erecht24-siegel-impressum.png \
                    zaehlung.js robots.txt sitemap.xml merken.js formular.js beliebt.js \
-                   app-tipp.js manifest.webmanifest werbung.js; do
+                   app-tipp.js manifest.webmanifest werbung.js img/logo.png; do
             mkdir -p "_site/$(dirname "$f")"
             cp "$f" "_site/$f"
           done
-          for d in img/app fonts vendor; do
+          for d in img/app fonts vendor img/design; do
             mkdir -p "_site/$d"
             cp -R "$d/." "_site/$d/"
+          done
+          for b in img/kategorien; do
+            mkdir -p "_site/$b"
+            cp "$b"/*.webp "_site/$b/"
           done
           find _site -type f | sort
 

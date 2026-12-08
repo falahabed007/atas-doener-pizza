@@ -12,7 +12,7 @@
 
     /* FARBEN:START – erzeugt aus palette in stammdaten.json, nicht von Hand aendern */
     :root {
-      --atas-grund: #e6d6b8; --atas-flaeche: #f1e5c9; --atas-flaeche-2: #dcc9a0; --atas-rahmen: #b99a68;
+      --atas-grund: #f4ecdd; --atas-flaeche: #fbf6ea; --atas-flaeche-2: #ece0c8; --atas-rahmen: #d8c6a5;
       --atas-schrift: #2a1210; --atas-schrift-leise: #6b5644;
       --atas-akzent: #6d1220; --atas-akzent-2: #8a1b28; --atas-auf-akzent: #f3ece0;
       --atas-rot: #a5333a; --atas-gruen: #2e6b34;
@@ -45,17 +45,18 @@
 
     /* ── Header ── */
     .header {
-      background: var(--atas-flaeche);
+      background: #1d0b10;   /* dunkler Kopf wie auf der Bestellseite, Logo hell */
       padding: 16px 24px;
       display: flex;
       align-items: center;
       justify-content: space-between;
     }
     .header a { text-decoration: none; display: flex; align-items: center; gap: 10px; }
-    .header-logo { font-family: 'Playfair Display', serif; color: var(--atas-schrift); font-size: 22px; }
-    .header-logo span { color: var(--atas-akzent); }
-    .header-back { color: rgba(255,255,255,0.8); font-size: 14px; display: flex; align-items: center; gap: 6px; }
-    .header-back:hover { color: var(--atas-schrift); }
+    .header-logo { display: block; }
+    .header-logo img { display: block; height: 52px; width: auto; }
+    .header-back { color: #f3ece0; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .header-back:hover { color: #ffffff; text-decoration: underline; }
+    body { background: var(--atas-grund); }
 
     /* ── Container ── */
     .container { max-width: 720px; margin: 0 auto; padding: 32px 16px 60px; }
@@ -315,7 +316,7 @@
 
 <div class="header">
   <a href="index.html">
-    <span class="header-logo"><span>ATAS</span> Döner &amp; Pizza</span>
+    <span class="header-logo"><img src="img/logo.png" width="723" height="441" alt="ATAS Döner &amp; Pizza"></span>
   </a>
   <a href="index.html" class="header-back">← Zurück zur Speisekarte</a>
 </div>

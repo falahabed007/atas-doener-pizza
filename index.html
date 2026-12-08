@@ -96,11 +96,12 @@
     <!-- Cookie-Einwilligung (CCM19): muss vor allen anderen Skripten stehen -->
     <script src="https://cloud.ccm19.de/app.js?apiKey=d91f8fe22b121050ed740d5fcca83e9251ce35e32ff75726&amp;domain=6ac13bc98391f0e4660f23d2" referrerpolicy="origin"></script>
     <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
+    <link rel="stylesheet" href="fonts/fonts-account.css">
 
     <style>
     /* FARBEN:START – erzeugt aus palette in stammdaten.json, nicht von Hand aendern */
     :root {
-      --atas-grund: #e6d6b8; --atas-flaeche: #f1e5c9; --atas-flaeche-2: #dcc9a0; --atas-rahmen: #b99a68;
+      --atas-grund: #f4ecdd; --atas-flaeche: #fbf6ea; --atas-flaeche-2: #ece0c8; --atas-rahmen: #d8c6a5;
       --atas-schrift: #2a1210; --atas-schrift-leise: #6b5644;
       --atas-akzent: #6d1220; --atas-akzent-2: #8a1b28; --atas-auf-akzent: #f3ece0;
       --atas-rot: #a5333a; --atas-gruen: #2e6b34;
@@ -145,10 +146,8 @@
     :root { --atas-blue: var(--atas-akzent); --text-dark: var(--atas-schrift); --bg-light: var(--atas-flaeche); --atas-gold: var(--atas-akzent); --atas-red: var(--atas-rot); }
     html, body { margin: 0; padding: 0; width: 100%; overflow-x: hidden; font-family: 'Arial', sans-serif; background-color: var(--atas-flaeche); color: var(--atas-schrift); line-height: 1.6; }
 
-    /* Header Bereich mit Banner-Bild */
+    /* Header Bereich (alter Kopf; seit dem neuen Erscheinungsbild ohne Element und ohne fremdes Bild) */
     .hero {
-        background: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)), url('https://images.unsplash.com/photo-1513104890138-7c749659a591?w=1200');
-        background-size: cover; background-position: center;
         width: 100%; box-sizing: border-box;
         min-height: 320px; height: auto; padding: 80px 20px 25px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center;
         color: var(--atas-schrift); text-align: center;
@@ -820,6 +819,253 @@
     border-radius: 50%; animation: warteSpin .7s linear infinite;
 }
 </style>
+    <!-- ═══ ERSCHEINUNGSBILD (Dezember 2026, Entwurf V4) ═══
+         Dunkler Kopf mit Logo und Titelbild (Dönerspieß, wie die Titelseite der gedruckten
+         Karte), darunter heller Bereich mit Kategorie-Leiste und Karte; jede Kategorie mit
+         Bild-Band. Farben aus der Palette (FARBEN oben: Beige als Grund, Bordeaux als Akzent);
+         feste Farben nur im dunklen Kopf und Fuß (Bordeaux-Schwarz, Creme, Sand). Schrift:
+         DM Sans (lokal, SIL OFL) für alles Lesbare, die Serifenschrift (Georgia, Systemschrift)
+         nur für den großen Titel und die Kategorie-Titel. Produktfenster: Block DESIGN:FENSTER
+         am Ende der Seite. -->
+    <style id="design-atas">
+    :root { --at-dunkel: #1d0b10; --at-linie: #dccbab; --at-gold: #d9bf8f; --at-gold-hell: #ead9b5; --at-bordeaux: #6d1220;
+            --at-serif: Georgia, 'Times New Roman', serif; --at-sans: 'DM Sans', Arial, sans-serif; color-scheme: light; }
+    html { overflow-x: hidden; scroll-padding-top: 72px; }
+    html, body { font-family: var(--at-sans); background: var(--atas-grund); color: var(--atas-schrift); line-height: 1.5; }
+    /* clip statt hidden: sonst wird body zum Scrollbereich und die Leiste klebt nicht */
+    body { overflow-x: clip; }
+    button, input, select, textarea { font-family: inherit; }
+    a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--at-bordeaux); outline-offset: 2px; }
+    .skip-link { position: absolute; left: 8px; top: -60px; z-index: 1000000; padding: 10px 14px; border-radius: 8px;
+                 background: var(--atas-flaeche); color: var(--atas-schrift); font-weight: 600; }
+    .skip-link:focus { top: 8px; }
+
+    /* ── Kopf ─────────────────────────────────────────────
+       Kopfzeile (Logo, Konto, Warenkorb) und Titel stehen untereinander im Fluss,
+       der Titel mittig im Rest: Das Logo (104 px hoch, am Handy 72 px; es ist breiter
+       als hoch) kann den Titel so nie überdecken, der Kopf wächst notfalls mit. */
+    .hero-scene { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column;
+                  min-height: clamp(460px, 60svh, 640px); background: #1d0b10; color: #f3ece0; }
+    .hero-bild { position: absolute; z-index: -1; inset: 0 0 0 36%; background: #2b1217; }
+    .hero-bild img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 68% 50%; }
+    .hero-bild::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+        background: linear-gradient(90deg, #1d0b10 0%, rgba(29,11,16,.55) 10%, transparent 26%),
+                    linear-gradient(0deg, rgba(0,0,0,.18), transparent 35%); }
+    .hero-kopf { position: relative; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+                 padding: 18px clamp(20px, 5vw, 72px) 0; box-sizing: border-box; }
+    .hero-logo { display: block; flex: none; }
+    .hero-logo img { display: block; height: 104px; width: auto; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,.45)); }
+    .hero-aktionen { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+    .hero-kopf .atas-account-btn { width: 42px; min-width: 0; height: 42px; padding: 0; border-radius: 50%; display: grid; place-items: center;
+        background: rgba(29,11,16,.82); border: 1px solid rgba(234,217,181,.35); color: #f3ece0; }
+    .hero-kopf .atas-account-btn:hover { background: rgba(29,11,16,.95); }
+    .atas-account-btn svg { width: 18px; height: 18px; display: block; }
+    .account-logged-dot { background: #7fbf7a; border-color: #1d0b10; }
+    .hero-korb, .rail-korb { display: inline-flex; align-items: center; gap: 9px; border-radius: 99px; cursor: pointer;
+        font: 600 14px/1 var(--at-sans); white-space: nowrap; }
+    .hero-korb { height: 42px; padding: 0 12px 0 15px; background: rgba(29,11,16,.82); color: #f3ece0;
+                 border: 1px solid rgba(234,217,181,.35); }
+    .hero-korb:hover { background: rgba(29,11,16,.95); }
+    .hero-korb svg, .rail-korb svg { width: 18px; height: 18px; flex: none; }
+    .korb-zahl { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box;
+                 border-radius: 99px; background: var(--at-gold-hell); color: #2a1210; font: 700 12px/1 var(--at-sans);
+                 font-variant-numeric: tabular-nums; }
+    .hero-text { position: relative; margin: auto 0 auto clamp(20px, 5vw, 72px); padding: 20px 0 44px; max-width: 50%; }
+    .hero-zeile { display: flex; align-items: center; gap: 11px; margin: 0 0 18px; color: var(--at-gold-hell);
+                  font: 600 11px/1.2 var(--at-sans); letter-spacing: .19em; text-transform: uppercase; }
+    .hero-zeile span { flex: none; width: 34px; height: 1px; background: var(--at-gold); }
+    .hero-text h1 { margin: 0; font: 400 clamp(48px, min(6.2vw, 10.5svh), 108px)/.95 var(--at-serif);
+                    letter-spacing: -.055em; color: #f3ece0; }
+    .hero-text h1 em { color: var(--at-gold-hell); }
+    .hero-adresse { margin: 22px 0 0; font-size: clamp(13px, 1.05vw, 16px); color: #e0d3c0; }
+    .hero-adresse a { color: var(--at-gold-hell); }
+    /* OPT:KI-HINWEIS – „KI-Beispielbild“ unten rechts am Titelbild */
+    .ki-marke { position: absolute; z-index: 1; right: clamp(12px, 2vw, 24px); bottom: 16px; padding: 4px 8px;
+        border-radius: 6px; background: rgba(20,8,11,.74); color: #fff; font: 600 11.5px/1 var(--at-sans, Arial, sans-serif);
+        letter-spacing: .02em; white-space: nowrap; pointer-events: none; }
+
+    /* ── Kategorie-Leiste ─────────────────────────────── */
+    .cat-nav-wrap { position: sticky; top: 0; left: auto; right: auto; transform: none; transition: none; z-index: 490;
+        background: rgba(244,236,221,.97); border-bottom: 1px solid var(--at-linie); box-shadow: none;
+        -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+    .rail-inner { position: relative; max-width: 1240px; margin: 0 auto; height: 64px; box-sizing: border-box;
+                  display: flex; align-items: center; gap: clamp(10px, 2vw, 26px); padding: 0 clamp(16px, 4vw, 56px); }
+    .rail-alle { display: inline-flex; align-items: center; gap: 9px; flex: none; padding: 8px 20px 8px 0; cursor: pointer;
+        border: 0; border-right: 1px solid var(--at-linie); background: none; color: var(--atas-schrift);
+        font: 600 14px/1 var(--at-sans); white-space: nowrap; }
+    .rail-alle svg { width: 18px; height: 18px; }
+    .cat-nav { flex: 1; min-width: 0; height: 100%; max-width: none; margin: 0; padding: 0; display: flex; align-items: stretch;
+               gap: clamp(16px, 1.9vw, 30px); overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+               -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); }
+    .cat-nav::-webkit-scrollbar { display: none; }
+    .cat-nav-link { position: relative; display: inline-flex; align-items: center; flex: none; padding: 0 1px; border: 0;
+        border-radius: 0; background: none !important; color: var(--atas-schrift-leise); font: 600 14px/1 var(--at-sans);
+        white-space: nowrap; text-decoration: none; }
+    .cat-nav-link:hover { color: var(--atas-schrift); }
+    .cat-nav-link.active { color: var(--atas-schrift); border-color: transparent; }
+    .cat-nav-link.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: 12px; height: 2px; background: var(--at-bordeaux); }
+    .search-btn { width: 40px; min-width: 0; height: 40px; flex: none; padding: 0; border-radius: 50%; display: grid; place-items: center;
+                  background: transparent; border: 1px solid var(--at-linie); color: var(--atas-schrift); }
+    .search-btn svg { width: 18px; height: 18px; }
+    .search-btn:hover { background: var(--atas-flaeche-2); transform: none; }
+    .search-bar-wrap { position: absolute; z-index: 2; top: 50%; left: clamp(10px, 3vw, 48px); right: clamp(10px, 3vw, 48px);
+        transform: translateY(-50%); max-width: none; height: 46px; padding: 0 6px 0 16px; gap: 10px; border-radius: 26px;
+        background: var(--atas-flaeche); border: 1px solid #c2ab86; color: var(--atas-schrift-leise);
+        box-shadow: 0 6px 24px rgba(29,11,16,.12); }
+    .search-bar-wrap.open { max-width: none; }
+    .search-bar-wrap > svg { width: 18px; height: 18px; flex: none; }
+    .search-bar-wrap input { flex: 1; width: auto; color: var(--atas-schrift); font-size: 16px; }
+    .search-bar-wrap input::placeholder { color: var(--atas-schrift-leise); }
+    .search-bar-wrap:focus-within { outline: 2px solid var(--at-bordeaux); outline-offset: 1px; }
+    .search-bar-wrap .search-clear-btn { width: 34px; height: 34px; background: var(--atas-flaeche-2); color: var(--atas-schrift); font-size: 20px; }
+    .search-bar-wrap .search-clear-btn:hover { background: var(--at-linie); }
+    .rail-korb { height: 40px; padding: 0 8px 0 12px; flex: none; background: transparent; color: var(--atas-schrift);
+                 border: 1px solid var(--at-linie); }
+    .rail-korb:hover { background: var(--atas-flaeche-2); }
+    .rail-korb .korb-zahl { background: #ecd9b0; }
+    .rail-korb-preis { font-variant-numeric: tabular-nums; }
+
+    /* Alle Kategorien (Knopf „Kategorien“) */
+    .mobile-menu-overlay { background: rgba(29,11,16,.55); }
+    .mobile-menu-panel { width: min(360px, 88vw); background: var(--atas-grund); padding: 26px 24px 28px; font-family: var(--at-sans); }
+    .mobile-menu-panel h2 { margin: 0 0 14px; padding: 0 0 14px; border-bottom: 1px solid var(--at-linie); color: var(--atas-schrift);
+        font: 400 32px/1.1 var(--at-serif); letter-spacing: -.04em; text-transform: none; }
+    .mobile-menu-panel ul li { border-bottom: 1px solid var(--at-linie); }
+    .mobile-menu-panel ul li a { padding: 12px 2px; font: 500 15px/1.3 var(--at-sans); color: var(--atas-schrift); }
+    .mobile-menu-panel ul li a:hover { color: var(--atas-akzent); }
+    .mobile-menu-close { top: 20px; right: 18px; width: 36px; height: 36px; border: 1px solid var(--at-linie); border-radius: 50%;
+                         font-size: 15px; color: var(--atas-schrift); }
+    .mobile-menu-panel { box-shadow: none; visibility: hidden; transition: transform .3s ease, visibility .3s; }
+    .mobile-menu-panel.open { visibility: visible; box-shadow: 8px 0 40px rgba(29,11,16,.25); }
+    .mobile-menu-konto { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 18px; padding: 13px 16px;
+        border-radius: 10px; background: var(--at-dunkel); color: #f3ece0; text-decoration: none; font-weight: 600; font-size: 15px; }
+
+    /* Aktion (Skript zeigt sie nur, solange eine läuft): Text und Stil im Element, hier nur die Form der Karte */
+    #aktionsBanner { margin: 24px 0 0; border-radius: 14px; }
+
+    /* ── Kategorie-Banner: Bild an jeder Kategorie-Überschrift ──
+       Titel, darunter eine Linie, darunter das Bild als breites Band über die ganze
+       Spalte – kein Text auf dem Bild. Skript BANNER setzt .mit-banner und das Bild
+       (--banner); das erste lädt sofort, die übrigen erst nahe am Sichtfeld. Linie
+       (::before) und Bild (::after) hängen an der Überschrift, der erzeugte Kartenblock
+       bleibt unberührt. Bilder: img/kategorien/<kategorie-id>.webp. */
+    .category-title.mit-banner { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+    .category-title.mit-banner::before { content: ""; order: 1; height: 1px; margin-top: 14px; background: var(--at-linie); }
+    .category-title.mit-banner::after { content: ""; order: 2; margin-top: 16px; height: clamp(150px, 19vw, 230px);
+        border-radius: 12px; background-color: #2b1217; background-image: var(--banner, none);
+        background-size: cover; background-position: center; background-repeat: no-repeat; }
+    /* OPT:KI-HINWEIS – Kennzeichnung „KI-Beispielbild“ unten rechts am Banner (Art. 50 KI-VO).
+       Steht als Text im ::after, das schon das Bild trägt; ein dunkler Verlauf nur in der Ecke sorgt auf
+       jedem Bild für Kontrast. Für Vorleseprogramme leer ("/ ''"), sonst hieße die Überschrift mit;
+       den vollen Satz liest .bild-hinweis über der Karte vor. Der erzeugte Kartenblock bleibt unberührt. */
+    .category-title.mit-banner::after { content: "KI-Beispielbild"; content: "KI-Beispielbild" / "";
+        display: flex; align-items: flex-end; justify-content: flex-end; box-sizing: border-box; padding: 0 11px 9px 0;
+        color: #fff; font: 600 11.5px/1 var(--at-sans, Arial, sans-serif); letter-spacing: .02em; white-space: nowrap;
+        text-shadow: 0 1px 2px rgba(0,0,0,.85);
+        background-image: radial-gradient(ellipse 120px 44px at 100% 100%, rgba(0,0,0,.72), rgba(0,0,0,.45) 55%, rgba(0,0,0,0)), var(--banner, none);
+        background-size: auto, cover; background-position: right bottom, center; background-repeat: no-repeat, no-repeat; }
+    #mittagsangebote.mit-banner { margin-top: 34px; }
+    .bild-hinweis { margin: 22px 0 0; color: var(--atas-schrift-leise); font-size: 13px; line-height: 1.5; }
+    .fuss-bildhinweis { max-width: 1240px; margin: 0 auto 8px; color: #c9b8a6; font-size: 13px; }
+    .category-title.mit-banner + .category-note { margin-top: 12px; }
+
+    /* ── Karte ────────────────────────────────────────── */
+    .main-container { max-width: 1240px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 56px) 56px; box-sizing: border-box; }
+    .menu-section { background: transparent; }
+    .category-title { display: block; margin: 52px 0 0; padding: 0; border: 0; color: var(--atas-schrift);
+        font: 400 clamp(32px, 3.4vw, 48px)/1.08 var(--at-serif); letter-spacing: -.045em; overflow-wrap: anywhere; scroll-margin-top: 80px; }
+    .category-note { margin: 8px 0 0; color: var(--atas-schrift-leise); font-size: 14px; line-height: 1.5; }
+    .product-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(24px, 4vw, 64px); row-gap: 0; margin: 18px 0 0; }
+    .product-item { position: relative; display: block; padding: 0; overflow: visible; background: transparent; border: 0;
+        border-top: 1px solid var(--at-linie); border-radius: 0; box-shadow: none; transform: none; transition: background .15s; }
+    .product-item:hover { background: #efe4cf; box-shadow: none; transform: none; }
+    .card-body { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 14px 6px; min-height: 74px; box-sizing: border-box; }
+    .item-num-badge { flex: none; align-self: center; min-width: 34px; margin: 0; padding: 0; background: none; border-radius: 0;
+        color: var(--atas-schrift-leise); font: 600 12px/1.2 var(--at-sans); letter-spacing: .03em; font-variant-numeric: tabular-nums; }
+    .product-info { flex: 1; min-width: 0; }
+    .product-info h3 { margin: 0; color: var(--atas-schrift); font: 600 16px/1.3 var(--at-sans); overflow-wrap: anywhere; }
+    .product-info p { margin: 3px 0 0; color: var(--atas-schrift-leise); font-size: 14px; line-height: 1.4; flex: none; }
+    .card-footer { display: flex; align-items: center; gap: 12px; flex: none; margin: 0; }
+    .price { color: var(--atas-schrift); font: 700 16px/1.2 var(--at-sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .card-add-btn { width: 34px; height: 34px; flex: none; padding: 0; border: 1px solid #9a7b62; border-radius: 50%; background: transparent;
+        color: var(--atas-akzent); font: 400 22px/1 var(--at-sans); display: grid; place-items: center; }
+    .product-item:hover .card-add-btn { background: var(--at-dunkel); border-color: var(--at-dunkel); color: #fff; transform: none; }
+    .product-item[data-sold-out="1"] .card-add-btn { visibility: hidden; }
+    .product-item[data-sold-out="1"] .atas-sold-out-badge { top: 50% !important; right: 6px !important; transform: translateY(-50%); }
+    .search-no-results { color: var(--atas-schrift-leise); }
+
+    /* Warenkorb-Leiste unten: nur am Handy und nur mit Inhalt */
+    body .mobile-cart-btn { display: none !important; }
+
+    /* ── Fuß ──────────────────────────────────────────── */
+    .seiten-fuss { margin-top: 0; padding: 40px clamp(16px, 4vw, 56px) 30px; background: var(--at-dunkel); color: #e9dfcf; font-size: 14px; }
+    .fuss-info { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 40px;
+                 padding-bottom: 26px; border-bottom: 1px solid rgba(233,223,207,.18); }
+    .fuss-block h2 { margin: 0 0 8px; color: #f3ece0; font: 400 24px/1.15 var(--at-serif); letter-spacing: -.03em; }
+    .fuss-block p { margin: 0; line-height: 1.7; color: #ddd0bd; }
+    .fuss-block a, .fuss-zeile a { color: var(--at-gold-hell); }
+    .fuss-recht { max-width: 1240px; margin: 18px auto 8px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+    .fuss-recht button { padding: 4px 0; border: 0; background: none; color: var(--at-gold-hell); font: 500 14px var(--at-sans);
+                         text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .fuss-zeile { max-width: 1240px; margin: 0 auto; color: #c9b8a6; font-size: 13px; }
+
+    /* ── Handy ────────────────────────────────────────── */
+    @media (max-width: 720px) {
+        .hero-scene { min-height: clamp(380px, 56svh, 480px); }
+        .hero-bild { left: 26%; }
+        .hero-bild img { object-position: 80% 50%; }
+        .hero-bild::after { background: linear-gradient(90deg, #1d0b10, rgba(29,11,16,.84) 12%, rgba(29,11,16,.2) 50%, transparent 70%),
+                                        linear-gradient(0deg, rgba(29,11,16,.45), transparent 40%); }
+        .hero-kopf { padding: 12px 16px 0; gap: 10px; }
+        .hero-logo img { height: 72px; }
+        .hero-aktionen { gap: 8px; margin-top: 2px; }
+        .hero-text { margin: auto 20px; padding: 16px 0 30px; max-width: none; }
+        .hero-zeile { font-size: 10px; gap: 8px; margin-bottom: 12px; letter-spacing: .14em; }
+        .hero-zeile span { width: 20px; }
+        .hero-text h1 { font-size: clamp(42px, 12.4vw, 70px); }
+        .hero-adresse { margin-top: 14px; font-size: 13px; }
+        .hero-korb { height: 38px; padding: 0 9px 0 11px; font-size: 13px; gap: 7px; }
+        .hero-kopf .atas-account-btn { width: 38px; height: 38px; }
+        .ki-marke { right: 10px; bottom: 10px; }
+        .rail-inner { height: 54px; gap: 10px; padding: 0 12px 0 14px; }
+        .rail-alle { padding: 8px 10px 8px 0; gap: 0; }
+        .rail-alle span, .rail-korb-preis { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+        .cat-nav { gap: 18px; }
+        .cat-nav-link { font-size: 14px; }
+        .cat-nav-link.active::after { bottom: 8px; }
+        .search-btn { width: 36px; height: 36px; }
+        .rail-korb { height: 36px; padding: 0 6px 0 9px; gap: 6px; }
+        .search-bar-wrap { left: 8px; right: 8px; }
+        .main-container { padding: 0 16px 40px; }
+        .category-title { margin-top: 40px; font-size: clamp(30px, 8.4vw, 38px); }
+        .category-note { font-size: 13.5px; }
+        .product-grid { grid-template-columns: minmax(0, 1fr); margin-top: 14px; }
+        .card-body { padding: 13px 2px; min-height: 68px; gap: 10px; }
+        .item-num-badge { min-width: 32px; }
+        .product-info h3 { font-size: 15.5px; }
+        .product-info p { font-size: 13.5px; }
+        .price { font-size: 15.5px; }
+        .card-add-btn { width: 32px; height: 32px; font-size: 21px; }
+        body.korb-voll .mobile-cart-btn { display: flex !important; }
+        body.korb-voll .seiten-fuss { padding-bottom: 96px; }
+        .fuss-info { grid-template-columns: minmax(0, 1fr); }
+    }
+    /* Sehr schmal: im Kopf nur Symbol und Zahl am Warenkorb, sonst stößt er ans Logo */
+    @media (max-width: 380px) {
+        .hero-korb-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    }
+    body .mobile-cart-btn { position: fixed !important; left: 12px !important; right: 12px !important; bottom: calc(12px + env(safe-area-inset-bottom)) !important;
+        top: auto !important; z-index: 100001; height: 54px; padding: 0 16px 0 10px !important; box-sizing: border-box; gap: 12px;
+        align-items: center; justify-content: space-between; border-radius: 14px; background: var(--at-dunkel); color: #f3ece0;
+        font: 600 15px/1 var(--at-sans); box-shadow: 0 10px 30px rgba(29,11,16,.35); text-decoration: none; white-space: nowrap; }
+    body .mobile-cart-btn:hover { transform: none; box-shadow: 0 10px 30px rgba(29,11,16,.35); }
+    .fab-cart-count { width: auto; min-width: 30px; height: 30px; padding: 0 8px; box-sizing: border-box; border-radius: 9px;
+                      background: var(--at-gold-hell); color: #2a1210; font-size: 14px; }
+    .fab-cart-label { flex: 1; }
+    .fab-cart-price { font-variant-numeric: tabular-nums; }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+    </style>
+
   <!-- Zentrale Backend-Adresse, muss vor allen anderen Skripten stehen -->
   <script src="config.js"></script>
     <!-- OPT:STIL – Aussehen der Bausteine der Bestellseiten-Optimierung, nur Farbvariablen des Ladens -->
@@ -904,43 +1150,93 @@
 </head>
 <body>
 
-<!-- ═══ ATAS HEADER ═══ -->
-<header class="atas-header" id="atasHeader">
-  <div class="atas-header-inner">
-    <div class="atas-logo">
-      <em>ATAS</em> Döner &amp; Pizza
-    </div>
-    <!-- Suchleiste -->
-    <div class="search-bar-wrap" id="searchBarWrap">
-      <input type="text" id="searchInput" placeholder="Gericht oder Nr. suchen…" oninput="handleSearch(this.value)" autocomplete="off" autocorrect="off" spellcheck="false">
-      <button class="search-clear-btn" onclick="clearSearch()" title="Suche leeren"><i class="fas fa-times"></i></button>
-    </div>
-    <button class="search-btn" id="searchToggleBtn" onclick="toggleSearch()" title="Suchen"><i class="fas fa-search"></i></button>
-    <a class="atas-account-btn" id="accountHeaderBtn" href="account.html" title="Mein Konto">
-      <i class="fas fa-user" id="accountBtnIcon"></i>
-      <span class="account-logged-dot" id="accountLoggedDot"></span>
-    </a>
-    <!-- Aktion Banner -->
-    <div id="promotionBanner" style="position: fixed; right: 15px; top: 60px; z-index: 9999; background: linear-gradient(135deg,var(--atas-flaeche),var(--atas-flaeche)); color: var(--atas-schrift); padding: 11px 15px; border-radius: 10px; font-size: 12px; font-weight: bold; text-align: center; max-width: 165px; line-height: 1.6; display: none; box-shadow: 0 4px 16px rgba(139,29,29,0.45);">
-      <div style="font-size: 10px; opacity: 0.85; margin-bottom: 3px;">01.08 – 31.08.2026</div>
-      <div style="font-size: 13px;">Kleine Margherita</div>
-      <div style="margin-top:5px; background:var(--atas-grund); color:var(--atas-akzent); border-radius:5px; padding:3px 6px; font-size:12px;">GRATIS ab 20€!</div>
-    </div>
+<a class="skip-link" href="#speisekarte">Zur Speisekarte springen</a>
+
+<!-- ═══ KOPF: Logo oben links, Titelbild (Dönerspieß) rechts ═══
+     Nach der Titelseite der gedruckten Karte: oben groß das Logo, dazu das Foto
+     eines Dönerspießes. Standbild, kein Video. Das Titelbild lädt zuerst
+     (fetchpriority), am Handy die schmale Fassung (960 px). Das Logo trägt den
+     Namen, darum wiederholt die Überschrift „ATAS“ nicht. -->
+<section class="hero-scene" id="start" aria-labelledby="hero-titel">
+  <div class="hero-bild">
+    <img src="img/design/titel-doenerspiess.webp" srcset="img/design/titel-doenerspiess-960.webp 960w, img/design/titel-doenerspiess.webp 1920w" sizes="(max-width:720px) 100vw, 64vw" width="1920" height="1086" alt="" fetchpriority="high">
+    <span class="ki-marke" aria-hidden="true">KI-Beispielbild</span><!-- OPT:KI-HINWEIS -->
   </div>
-</header>
+  <header class="hero-kopf" id="atasHeader">
+    <a href="#start" class="hero-logo"><img src="img/logo.png" width="723" height="441" alt="ATAS Döner &amp; Pizza"></a>
+    <div class="hero-aktionen">
+      <a class="atas-account-btn" id="accountHeaderBtn" href="account.html" title="Mein Konto" aria-label="Mein Konto">
+        <span id="accountBtnIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-4 4-6 7.5-6s6.3 2 7.5 6"/></svg></span>
+        <span class="account-logged-dot" id="accountLoggedDot"></span>
+      </a>
+      <button type="button" class="hero-korb" onclick="openMobileCartOverlay()" aria-label="Warenkorb öffnen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 8.5h14l1.5 12h-17l1.5-12Z"/><path d="M8.5 9V7a3.5 3.5 0 1 1 7 0v2"/></svg>
+        <span class="hero-korb-text">Warenkorb</span>
+        <span class="korb-zahl" data-korb-zahl>0</span>
+      </button>
+    </div>
+  </header>
+  <div class="hero-text">
+    <p class="hero-zeile"><span aria-hidden="true"></span>ATAS · Nordstr. 45a · 59269 Beckum</p>
+    <h1 id="hero-titel">Döner &amp; Pizza<br><em>in Beckum.</em></h1>
+    <p class="hero-adresse">Lieferung &amp; Abholung · <a href="tel:+4925218264800">02521 / 826 48 00</a></p>
+  </div>
+</section>
 
+<!-- Aktion Banner (fest oben rechts, zeigt sich nur, solange isPromotionActive() gilt) -->
+  <div id="promotionBanner" style="position: fixed; right: 15px; top: 60px; z-index: 9999; background: linear-gradient(135deg,var(--atas-flaeche),var(--atas-flaeche)); color: var(--atas-schrift); padding: 11px 15px; border-radius: 10px; font-size: 12px; font-weight: bold; text-align: center; max-width: 165px; line-height: 1.6; display: none; box-shadow: 0 4px 16px rgba(139,29,29,0.45);">
+    <div style="font-size: 10px; opacity: 0.85; margin-bottom: 3px;">01.08 – 31.08.2026</div>
+    <div style="font-size: 13px;">Kleine Margherita</div>
+    <div style="margin-top:5px; background:var(--atas-grund); color:var(--atas-akzent); border-radius:5px; padding:3px 6px; font-size:12px;">GRATIS ab 20€!</div>
+  </div>
 
-
-    
-    <!-- MOBILER SPEISEKARTE-BUTTON (oben links) -->
-    <button class="mobile-menu-btn" onclick="toggleMobileMenu()">
-        <i class="fas fa-list"></i> Speisen
+<!-- ═══ KATEGORIE-LEISTE (klebt oben, am Handy waagerecht wischbar) ═══
+     Die Links tragen weiter .cat-nav-link: Scroll-Spy und Sprung mit Abstand
+     (Skript SCROLL-SPY) arbeiten unverändert. Alle 17 Kategorien der Karte. -->
+<nav class="cat-nav-wrap" id="catNavWrap" aria-label="Kategorien der Speisekarte">
+  <div class="rail-inner">
+    <button type="button" class="rail-alle" onclick="toggleMobileMenu()" aria-controls="mobileMenuPanel" aria-label="Alle Kategorien">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      <span>Kategorien</span>
     </button>
+    <div class="cat-nav" id="catNav">
+      <a href="#mittagsangebote" class="cat-nav-link">Mittagsangebote</a>
+      <a href="#kids" class="cat-nav-link">Kids-Menüs</a>
+      <a href="#taschen" class="cat-nav-link">Taschen</a>
+      <a href="#dueruem" class="cat-nav-link">Dürüm</a>
+      <a href="#teller" class="cat-nav-link">Teller</a>
+      <a href="#grillhaehnchen" class="cat-nav-link">Grillhähnchen</a>
+      <a href="#lahmacun" class="cat-nav-link">Lahmacun</a>
+      <a href="#pide" class="cat-nav-link">Pide</a>
+      <a href="#schnitzel" class="cat-nav-link">Schnitzel</a>
+      <a href="#auflauf" class="cat-nav-link">Auflauf</a>
+      <a href="#pizza" class="cat-nav-link">Pizza</a>
+      <a href="#calzone" class="cat-nav-link">Calzone</a>
+      <a href="#pizzabroetchen" class="cat-nav-link">Pizzabrötchen</a>
+      <a href="#snacks" class="cat-nav-link">Snacks</a>
+      <a href="#salat" class="cat-nav-link">Salat</a>
+      <a href="#extras" class="cat-nav-link">Extras</a>
+      <a href="#getraenke" class="cat-nav-link">Getränke</a>
+    </div>
+    <!-- Suchleiste: legt sich beim Öffnen über die Kategorie-Links -->
+    <div class="search-bar-wrap" id="searchBarWrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+      <input type="text" id="searchInput" placeholder="Gericht oder Nr. suchen…" aria-label="Gericht oder Nummer suchen" oninput="handleSearch(this.value)" autocomplete="off" autocorrect="off" spellcheck="false">
+      <button class="search-clear-btn" onclick="clearSearch()" title="Suche schließen" aria-label="Suche schließen">×</button>
+    </div>
+    <button class="search-btn" id="searchToggleBtn" onclick="toggleSearch()" title="Suchen" aria-label="Suchen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></button>
+    <button type="button" class="rail-korb" onclick="openMobileCartOverlay()" aria-label="Warenkorb öffnen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 8.5h14l1.5 12h-17l1.5-12Z"/><path d="M8.5 9V7a3.5 3.5 0 1 1 7 0v2"/></svg>
+      <span class="rail-korb-preis" data-korb-preis>0,00 €</span>
+      <span class="korb-zahl" data-korb-zahl>0</span>
+    </button>
+  </div>
+</nav>
 
-    <!-- FLOATING WARENKORB-BUTTON (unten rechts) -->
-    <a href="#" class="mobile-cart-btn" onclick="openMobileCartOverlay(); return false;">
-        <i class="fas fa-shopping-basket"></i>
+    <!-- WARENKORB-LEISTE am Handy (unten, erscheint mit dem ersten Artikel) -->
+    <a href="#" class="mobile-cart-btn" onclick="openMobileCartOverlay(); return false;" aria-label="Warenkorb öffnen">
         <span class="fab-cart-count" id="headerCartCount">0</span>
+        <span class="fab-cart-label">Warenkorb ansehen</span>
         <span class="fab-cart-price" id="mobile-cart-price-top">0,00 €</span>
     </a>
 
@@ -1007,114 +1303,69 @@
         </div>
     </div>
 
-    <!-- SPEISEKARTE OVERLAY & PANEL -->
+    <!-- ALLE KATEGORIEN (Knopf „Kategorien“ in der Leiste), Namen wie die Überschriften der Karte -->
     <div class="mobile-menu-overlay" id="mobileMenuOverlay" onclick="toggleMobileMenu()" style="display:none;"></div>
-    <div class="mobile-menu-panel" id="mobileMenuPanel">
-        <button class="mobile-menu-close" onclick="toggleMobileMenu()">&#x2715;</button>
-        <h2>Unsere Speisen</h2>
+    <div class="mobile-menu-panel" id="mobileMenuPanel" role="dialog" aria-label="Alle Kategorien">
+        <button class="mobile-menu-close" onclick="toggleMobileMenu()" aria-label="Schließen">&#x2715;</button>
+        <h2>Kategorien</h2>
         <ul>
-            <li><a href="#familienpizza" onclick="toggleMobileMenu()">Familienpizzen</a></li>
+            <li><a href="#mittagsangebote" onclick="toggleMobileMenu()">Mittags Menü</a></li>
+            <li><a href="#kids" onclick="toggleMobileMenu()">Kids-Menüs</a></li>
+            <li><a href="#taschen" onclick="toggleMobileMenu()">Taschengerichte</a></li>
+            <li><a href="#dueruem" onclick="toggleMobileMenu()">Dürüm (Wrap)</a></li>
+            <li><a href="#teller" onclick="toggleMobileMenu()">Tellergerichte</a></li>
+            <li><a href="#grillhaehnchen" onclick="toggleMobileMenu()">Grillhähnchen</a></li>
+            <li><a href="#lahmacun" onclick="toggleMobileMenu()">Lahmacun</a></li>
+            <li><a href="#pide" onclick="toggleMobileMenu()">Pide</a></li>
+            <li><a href="#schnitzel" onclick="toggleMobileMenu()">Putenschnitzel</a></li>
+            <li><a href="#auflauf" onclick="toggleMobileMenu()">Atas Auflauf</a></li>
             <li><a href="#pizza" onclick="toggleMobileMenu()">Pizza</a></li>
-            <li><a href="#spaghetti" onclick="toggleMobileMenu()">Spaghetti</a></li>
-            <li><a href="#rigatoni" onclick="toggleMobileMenu()">Rigatoni</a></li>
-            <li><a href="#tortellini" onclick="toggleMobileMenu()">Tortellini</a></li>
-            <li><a href="#backofen" onclick="toggleMobileMenu()">Nudelgerichte</a></li>
-            <li><a href="#gnocchi" onclick="toggleMobileMenu()">Gnocchi</a></li>
-            <li><a href="#haehnchen" onclick="toggleMobileMenu()">Hähnchengeschnetzeltes</a></li>
-            <li><a href="#auflaeufe" onclick="toggleMobileMenu()">Auflaeufe</a></li>
-            <li><a href="#salate" onclick="toggleMobileMenu()">Salate</a></li>
-            <li><a href="#rucola" onclick="toggleMobileMenu()">Salat mit Rucola</a></li>
-            <li><a href="#pizzabroetchen" onclick="toggleMobileMenu()">Pizzabroetchen</a></li>
-            <li><a href="#getraenke" onclick="toggleMobileMenu()">Getraenke</a></li>
+            <li><a href="#calzone" onclick="toggleMobileMenu()">Pizza Gefüllt Calzone</a></li>
+            <li><a href="#pizzabroetchen" onclick="toggleMobileMenu()">Pizzabrötchen</a></li>
+            <li><a href="#snacks" onclick="toggleMobileMenu()">Snacks</a></li>
+            <li><a href="#salat" onclick="toggleMobileMenu()">Salate</a></li>
+            <li><a href="#extras" onclick="toggleMobileMenu()">Extras</a></li>
+            <li><a href="#getraenke" onclick="toggleMobileMenu()">Getränke</a></li>
         </ul>
-        <a href="account.html" style="display:block;margin-top:16px;padding:12px 16px;background:var(--atas-akzent);color:var(--atas-auf-akzent);border-radius:8px;text-align:center;text-decoration:none;font-weight:600;font-size:14px;">
-          Mein Konto
-        </a>
+        <a href="account.html" class="mobile-menu-konto">Mein Konto</a>
     </div>
 
-    <div class="hero">
-        <div class="logo-circle" style="flex-direction: column; align-items: center;">
-    <!-- Wortmarke statt Bilddatei: nach der gedruckten Karte gesetzt, ATAS in
-         Logo-Orange, die Zeile darunter in Creme. Bewusst als Text und nicht
-         als Grafik - so bleibt sie scharf, uebersetzt sich mit der Palette und
-         schleppt kein fremdes Logo mit. Liefert der Wirt eine eigene Logodatei,
-         tritt sie hier an die Stelle des Blocks. -->
-    <div style="text-align:center; filter: drop-shadow(0 4px 16px rgba(0,0,0,0.8));">
-      <div style="font-size:64px; line-height:1; font-weight:900; letter-spacing:6px;
-                  color:var(--atas-akzent-2); font-family:'Bebas Neue',Impact,'Arial Narrow',sans-serif;">ATAS</div>
-      <div style="font-size:24px; line-height:1.3; margin-top:4px; font-weight:700;
-                  letter-spacing:1px; color:var(--atas-auf-akzent);">Döner &amp; Pizza</div>
-    </div>
-    <p style="margin: 4px 0 0 0; font-size: 15px; opacity: 0.92; color: var(--atas-auf-akzent); text-shadow: 1px 1px 4px rgba(0,0,0,0.9), 0 0 8px rgba(0,0,0,0.7);">Nordstr. 45a, 59269 Beckum</p>
-</div>
-        
-        
-    </div>
+    <div class="main-container" id="speisekarte"><!-- OPT:SEO – Sprungziel „menu“ der Google-Angaben -->
 
     <!-- ═══ HINWEIS-BANNER ═══
          Zeigt nur, was gerade zutrifft: Steak-Döner (Fr/Sa), Grillhähnchen
          (Sa) und ob Lieferung oder Abholung ausgeschaltet ist. Befuellt von
-         zeigeHinweise(), beim Laden und nach jedem /api/status-Abgleich. -->
+         zeigeHinweise(), beim Laden und nach jedem /api/status-Abgleich.
+         Seit dem neuen Erscheinungsbild (Dezember 2026) als dunkle Karte über
+         der Speisekarte; Inhalt und Skript unverändert. -->
     <style>
-      /* Aufbau wie Amouras Aktions-Banner, in den ATAS-Farben */
-      #atasHinweise { display:none; }
-      #atasHinweise .hinweis-zeile { display:block; text-decoration:none; color:#fff; text-align:center;
-        padding:18px 20px; border-bottom:3px solid var(--atas-akzent);
-        background:linear-gradient(135deg, var(--atas-akzent) 0%, var(--atas-akzent-2) 60%, var(--atas-rot) 100%); }
-      #atasHinweise .hinweis-zeile.warnung { background:linear-gradient(135deg, #8b1d1d 0%, #b8322f 100%); }
-      #atasHinweise .hz-kicker { font-size:11px; letter-spacing:2px; text-transform:uppercase; opacity:.85; margin-bottom:6px; }
-      #atasHinweise .hz-titel { font-size:20px; font-weight:900; line-height:1.3; }
-      #atasHinweise .hz-plakette { background:#fff; color:var(--atas-akzent); border-radius:6px; padding:2px 10px; margin-left:4px; white-space:nowrap; }
-      #atasHinweise .hz-text { font-size:13px; margin-top:7px; opacity:.9; }
+      #atasHinweise { display:none; margin:24px 0 0; }
+      #atasHinweise .hinweis-zeile { display:block; text-decoration:none; color:#f3ece0; text-align:center;
+        padding:16px 20px; border-radius:14px; background:var(--at-dunkel, #1d0b10); }
+      #atasHinweise .hinweis-zeile + .hinweis-zeile { margin-top:10px; }
+      #atasHinweise a.hinweis-zeile:hover { background:#2b1217; }
+      #atasHinweise .hinweis-zeile.warnung { background:var(--atas-akzent); }
+      #atasHinweise .hz-kicker { font:600 11px/1.2 var(--at-sans, Arial, sans-serif); letter-spacing:.19em; text-transform:uppercase; color:var(--at-gold-hell, #ead9b5); margin-bottom:6px; }
+      #atasHinweise .hz-titel { font:400 clamp(22px, 2.4vw, 28px)/1.2 var(--at-serif, Georgia, serif); letter-spacing:-.02em; color:#f3ece0; }
+      #atasHinweise .hz-plakette { display:inline-block; margin-left:6px; padding:3px 10px; border-radius:6px; background:var(--at-gold-hell, #ead9b5); color:#2a1210;
+        font:700 13px/1.2 var(--at-sans, Arial, sans-serif); letter-spacing:.06em; vertical-align:middle; white-space:nowrap; }
+      #atasHinweise .hz-text { margin-top:7px; font-size:13.5px; line-height:1.5; color:#e0d3c0; }
       #atasEcke { position:fixed; right:15px; top:60px; z-index:9999; display:none; text-decoration:none;
-        background:linear-gradient(135deg, var(--atas-akzent), var(--atas-rot)); color:#fff; padding:11px 15px;
-        border-radius:10px; font-size:12px; font-weight:bold; text-align:center; max-width:165px; line-height:1.6;
-        box-shadow:0 4px 16px rgba(109,18,32,.45); }
-      #atasEcke .ecke-kicker { font-size:10px; opacity:.85; margin-bottom:3px; }
-      #atasEcke .ecke-titel { font-size:13px; }
-      #atasEcke .ecke-plakette { margin-top:5px; background:#fff; color:var(--atas-akzent); border-radius:5px; padding:3px 6px; font-size:12px; }
+        background:var(--at-dunkel, #1d0b10); color:#f3ece0; padding:11px 15px; border:1px solid rgba(234,217,181,.35);
+        border-radius:12px; font-size:12px; font-weight:600; text-align:center; max-width:165px; line-height:1.6;
+        box-shadow:0 8px 24px rgba(29,11,16,.35); }
+      /* Unter der klebenden Kategorie-Leiste (64 px, am Handy 54 px) statt unter dem alten
+         festen Kopf; rückt mit dem Hinweis „geschlossen“ (--hinweis-hoehe, Skript LEISTE). */
+      #atasEcke { top:calc(74px + var(--hinweis-hoehe, 0px)) !important; }
+      @media (max-width: 720px) { #atasEcke { top:calc(64px + var(--hinweis-hoehe, 0px)) !important; right:12px; } }
+      #atasEcke .ecke-kicker { font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:var(--at-gold-hell, #ead9b5); margin-bottom:3px; }
+      #atasEcke .ecke-titel { font:400 15px/1.3 var(--at-serif, Georgia, serif); }
+      #atasEcke .ecke-plakette { margin-top:6px; background:var(--at-gold-hell, #ead9b5); color:#2a1210; border-radius:6px; padding:3px 6px; font-size:12px; font-weight:700; }
       .product-item.grill-zu { opacity:.5; }
     </style>
     <div id="atasHinweise" role="status" aria-live="polite"></div>
     <!-- Kaertchen oben rechts wie bei Amoura - bleibt beim Scrollen sichtbar. -->
     <a id="atasEcke" href="#taschen"></a>
-
-    <div class="pizzeria-info-wrapper">
-        <div class="divider-container">
-            <div class="divider-line"></div>
-            <div class="divider-icon"><i class="fas fa-pizza-slice"></i></div>
-            <div class="divider-line"></div>
-        </div>
-
-        <div class="info-columns">
-        
-            <div class="info-item">
-                <div class="info-icon-box"><i class="fas fa-motorcycle"></i></div>
-                <div class="info-content">
-                    <h3>vorbestellen / liefern lassen</h3>
-                    <p>Beckum &amp; Roland ab 20&nbsp;€, Fahrtkostenpauschale 2,00&nbsp;€ · Neubeckum &amp; Vellern ab 30&nbsp;€, Fahrtkostenpauschale 3,00&nbsp;€</p>
-                </div>
-            </div>
-            
-        </div>
-
-        <div class="action-buttons">
-    <a href="tel:+4925218264800" class="atas-btn btn-red">
-        <i class="fas fa-phone-alt"></i> 02521 / 826 48 00
-    </a>
-    <a href="https://wa.me/4917620124957" target="_blank" rel="noopener" class="atas-btn btn-gold">
-        <i class="fab fa-whatsapp"></i> WhatsApp-Bestellung
-    </a>
-    
-
-</div>
-    </div>
-    
-    
-
-
-
-
 
     <!-- ═══ AKTIONS-BANNER ═══ -->
     <div id="aktionsBanner" style="display:none; background: linear-gradient(135deg, var(--atas-flaeche) 0%, var(--atas-flaeche) 60%, var(--atas-flaeche) 100%); color: var(--atas-schrift); text-align: center; padding: 18px 20px; border-bottom: 3px solid var(--atas-rot);">
@@ -1127,31 +1378,6 @@
             document.getElementById('aktionsBanner').style.display = 'block';
         }
     </script>
-
-    <!-- ═══ STICKY KATEGORIE-NAVIGATION ═══ -->
-    <div class="cat-nav-wrap" id="catNavWrap">
-        <div class="cat-nav" id="catNav">
-            <a href="#mittagsangebote" class="cat-nav-link">Mittagsangebote</a>
-            <a href="#taschen" class="cat-nav-link">Taschen</a>
-            <a href="#dueruem" class="cat-nav-link">Dürüm</a>
-            <a href="#teller" class="cat-nav-link">Teller</a>
-            <a href="#grillhaehnchen" class="cat-nav-link">Grillhähnchen</a>
-            <a href="#lahmacun" class="cat-nav-link">Lahmacun</a>
-            <a href="#pide" class="cat-nav-link">Pide</a>
-            <a href="#schnitzel" class="cat-nav-link">Schnitzel</a>
-            <a href="#auflauf" class="cat-nav-link">Auflauf</a>
-            <a href="#pizza" class="cat-nav-link">Pizza</a>
-            <a href="#calzone" class="cat-nav-link">Calzone</a>
-            <a href="#pizzabroetchen" class="cat-nav-link">Pizzabrötchen</a>
-            <a href="#snacks" class="cat-nav-link">Snacks</a>
-            <a href="#salat" class="cat-nav-link">Salat</a>
-            <a href="#extras" class="cat-nav-link">Extras</a>
-            <a href="#getraenke" class="cat-nav-link">Getränke</a>
-        </div>
-    </div>
-
-    <div class="main-container" id="speisekarte"><!-- OPT:SEO – Sprungziel „menu“ der Google-Angaben -->
-
 
     <div class="search-no-results" id="searchNoResults">
       <i class="fas fa-search"></i>
@@ -1250,6 +1476,7 @@
     margin-top: 20px; 
   }
 </style>
+    <p class="bild-hinweis">Die Bilder sind KI-Beispiele. Das Gericht kann anders aussehen.</p>
     <!-- OPT:VOR-KARTE – Bausteine über der Karte, gefüllt per Skript (merken.js); leer bleiben sie unsichtbar -->
     <div id="wie-letztes-mal" class="wie-letztes-mal" role="region" aria-label="Wie letztes Mal" hidden></div>
     <!-- OPT:BELIEBT – meistbestellte Gerichte (beliebt.js); ohne Daten bleibt der Abschnitt weg -->
@@ -5047,41 +5274,35 @@ function confirmFamSelection() {
   </div>
 </div>
 
-<!-- Footer mit den vier Buttons -->
-
-<div style="background:var(--atas-grund);border-top:3px solid var(--atas-akzent);padding:18px 16px;text-align:center;">
-  <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin-bottom:10px;">
-    <button onclick="openLegal('impressum')"
-            style="background:none;border:none;color:var(--atas-akzent);cursor:pointer;
-                   font-size:.82rem;text-decoration:underline;font-family:Arial,sans-serif;">
-      Impressum
-    </button>
-    <button onclick="openLegal('agb')"
-            style="background:none;border:none;color:var(--atas-akzent);cursor:pointer;
-                   font-size:.82rem;text-decoration:underline;font-family:Arial,sans-serif;">
-      AGB &amp; Widerrufsbelehrung
-    </button>
-    <button onclick="openLegal('datenschutz')"
-            style="background:none;border:none;color:var(--atas-akzent);cursor:pointer;
-                   font-size:.82rem;text-decoration:underline;font-family:Arial,sans-serif;">
-      Datenschutz
-    </button>
-    <button onclick="openLegal('allergene')"
-            style="background:none;border:none;color:var(--atas-akzent);cursor:pointer;
-                   font-size:.82rem;text-decoration:underline;font-family:Arial,sans-serif;">
-      Allergene &amp; Zusatzstoffe
-    </button>
+<!-- Fuß: Öffnungszeiten, Lieferung, Kontakt, Rechtliches (Zeiten wie stammdaten.json / server.js, Liefergebiete wie AREA_CONFIG) -->
+<footer class="seiten-fuss">
+  <div class="fuss-info">
+    <div class="fuss-block">
+      <h2>Öffnungszeiten</h2>
+      <p>Mo–Do 11:30–21:00<br>Fr 11:30–22:00<br>Sa, So und Feiertage 12:00–22:00</p>
+    </div>
+    <div class="fuss-block">
+      <h2>Lieferung &amp; Abholung</h2>
+      <p>Beckum &amp; Roland ab 20,00&nbsp;€ (+2,00&nbsp;€)<br>Neubeckum &amp; Vellern ab 30,00&nbsp;€ (+3,00&nbsp;€)<br>Abholung möglich</p>
+    </div>
+    <div class="fuss-block">
+      <h2>Kontakt</h2>
+      <p>Nordstr. 45a<br>59269 Beckum<br><a href="tel:+4925218264800">02521 / 826 48 00</a><br><a href="https://wa.me/4917620124957" target="_blank" rel="noopener">WhatsApp-Bestellung</a></p>
+    </div>
   </div>
-  <p style="font-size:.75rem;color:var(--atas-schrift-leise);margin:0;">
-    ATAS Döner & Pizza &middot; Nordstr.&nbsp;45a &middot; 59269 Beckum &middot;
-    &#9742; 02521&nbsp;/&nbsp;826&nbsp;48&nbsp;00 &middot;
-    <a href="https://atas-doener-pizza.com" style="color:var(--atas-akzent);">atas-doener-pizza.com</a>
+  <div class="fuss-recht">
+    <button type="button" onclick="openLegal('impressum')">Impressum</button>
+    <button type="button" onclick="openLegal('agb')">AGB &amp; Widerrufsbelehrung</button>
+    <button type="button" onclick="openLegal('datenschutz')">Datenschutz</button>
+    <button type="button" onclick="openLegal('allergene')">Allergene &amp; Zusatzstoffe</button>
+  </div>
+  <p class="fuss-bildhinweis">Die Bilder sind KI-Beispiele. Das Gericht kann anders aussehen.</p>
+  <p class="fuss-zeile">
+    ATAS Döner &amp; Pizza &middot; Nordstr.&nbsp;45a &middot; 59269 Beckum &middot;
+    <a href="https://atas-doener-pizza.com">atas-doener-pizza.com</a>
+    &middot; Made by <a href="https://www.fluevate.de" target="_blank" rel="noopener">Fluevate</a>
   </p>
-  <p style="font-size:.72rem;color:var(--atas-schrift-leise);margin:10px 0 0;">
-    Made by <a href="https://www.fluevate.de" target="_blank" rel="noopener"
-       style="color:var(--atas-gruen);font-weight:600;text-decoration:none;">Fluevate</a>
-  </p>
-</div>
+</footer>
 
 <script>
 var LEGAL = {};
@@ -5256,7 +5477,7 @@ document.readyState === 'loading'
         var id = link.getAttribute('href').replace('#', '');
         var target = document.getElementById(id);
         if (!target) return;
-        var navH = wrap.offsetHeight || 52;
+        var navH = (wrap.offsetHeight || 52) + (parseFloat(wrap.style.top) || 0);
         var top = target.getBoundingClientRect().top + window.scrollY - navH - 10;
         window.scrollTo({ top: top, behavior: 'smooth' });
       });
@@ -5267,7 +5488,7 @@ document.readyState === 'loading'
 
     function update() {
       var scrollY = window.scrollY;
-      var navH = wrap.offsetHeight || 52;
+      var navH = (wrap.offsetHeight || 52) + (parseFloat(wrap.style.top) || 0);
 
       // Show nav only once we've scrolled past the hero/info
       if (mainContainer) {
@@ -5434,7 +5655,9 @@ document.readyState === 'loading'
   // Zuordnungen unten (ITEM_IMG, NAME_IMG, CAT_IMG) bleiben in jedem Fall
   // stehen und greifen sofort wieder.
   var GERICHT_FOTOS     = false;   // Foto oben in jeder Produktkarte
-  var KATEGORIE_BANNER  = true;    // Foto unter jedem Kategorie-Titel
+  // Seit dem neuen Erscheinungsbild (Dezember 2026) aus: Die Bilder unter den Titeln setzt
+  // das Skript BANNER am Seitenende (img/kategorien). img/menu/banner gibt es bei ATAS nicht.
+  var KATEGORIE_BANNER  = false;   // Foto unter jedem Kategorie-Titel
 
   function processContainer(container) {
     var els = Array.from(container.children);
@@ -5965,8 +6188,22 @@ body.modal-open {
   var _origOpen = window.openPizzaPopup;
   var _origClose = window.closePizzaPopup;
 
-  function lockBody()   { document.body.classList.add('modal-open'); }
-  function unlockBody() { document.body.classList.remove('modal-open'); }
+  // body.modal-open ist position:fixed. Ohne gemerkte Höhe springt die Seite dabei
+  // nach oben und bleibt nach dem Schließen dort: Wer in der Karte unten ein Gericht
+  // in den Warenkorb legte, stand danach wieder am Seitenanfang.
+  var gemerktY = 0;
+  function lockBody() {
+    if (document.body.classList.contains('modal-open')) return;
+    gemerktY = window.scrollY || 0;
+    document.body.style.top = (-gemerktY) + 'px';
+    document.body.classList.add('modal-open');
+  }
+  function unlockBody() {
+    if (!document.body.classList.contains('modal-open')) return;
+    document.body.classList.remove('modal-open');
+    document.body.style.top = '';
+    window.scrollTo(0, gemerktY);
+  }
 
   // Für alle Overlay-Klassen den Scroll sperren/entsperren
   var overlayIds = [
@@ -5980,8 +6217,12 @@ body.modal-open {
     var el = document.getElementById(id);
     if (!el) return;
     var obs = new MutationObserver(function() {
-      var visible = el.style.display !== 'none' && el.style.display !== '';
-      if (visible) lockBody(); else unlockBody();
+      // Gesperrt bleibt, solange irgendeines der Fenster offen ist (z. B. AGB über der Kasse)
+      var offen = overlayIds.some(function(i) {
+        var o = document.getElementById(i);
+        return o && o.style.display !== 'none' && o.style.display !== '';
+      });
+      if (offen) lockBody(); else unlockBody();
     });
     obs.observe(el, { attributes: true, attributeFilter: ['style'] });
   });
@@ -6340,6 +6581,218 @@ body.modal-open {
       if (dot && localStorage.getItem('customerToken')) dot.style.display = 'block';
     } catch (e) {}
   });
+</script>
+
+<!-- ═══ DESIGN:FENSTER – Produktfenster, Warenkorb, „Dazu noch etwas?“, Kasse ═══
+     Nach dem Entwurf V4, in den ATAS-Farben. Steht am Ende, damit es
+     die Stile der einzelnen Fenster weiter oben schlägt. Nur Aussehen: Texte, IDs und
+     onclick der Fenster bleiben, wie sie sind (speiseInWarenkorb liest Namen und Preise
+     aus genau diesen Elementen). -->
+<style id="design-fenster">
+.pizza-modal-overlay, .pasta-modal-overlay, .salad-modal-overlay, .quick-modal-overlay, .pb-modal-overlay, .fam-modal-overlay,
+#checkoutModal, #upsellModal, #dankeModal { background: rgba(29,11,16,.66) !important; font-family: var(--at-sans) !important; }
+.pizza-modal-card, .pasta-modal-card, .salad-modal-card, .quick-modal-card, .pb-modal-card, .fam-modal-card,
+#checkoutModal > div, #upsellModal > div, #dankeModal > div {
+  background: var(--atas-flaeche) !important; color: var(--atas-schrift); border: 1px solid var(--at-linie);
+  border-radius: 20px !important; box-shadow: 0 25px 90px rgba(29,11,16,.35) !important; font-family: var(--at-sans) !important;
+  box-sizing: border-box; }
+.pizza-modal-card, .pasta-modal-card, .salad-modal-card, .quick-modal-card, .pb-modal-card, .fam-modal-card {
+  width: min(520px, calc(100% - 24px)) !important; max-width: 520px !important; padding: 26px 28px 24px !important;
+  max-height: 90dvh; overflow-y: auto; text-align: left; }
+.quick-modal-card { text-align: left !important; }
+/* Titel: gut lesbar, serifenlos */
+.pizza-modal-card h2, .pasta-modal-card h2, .salad-modal-card h2, .quick-modal-card h2, .pb-modal-card h2, .fam-modal-card h2,
+#checkoutModal h2, #upsellModal h2, #dankeModal h2 {
+  color: var(--atas-schrift) !important; font: 700 22px/1.25 var(--at-sans) !important; letter-spacing: -.01em; padding-right: 46px; }
+#checkoutModal h2, #upsellModal h2 { border-bottom: 1px solid var(--at-linie) !important; padding-bottom: 12px !important; margin: 0 0 8px !important; text-align: left !important; }
+#pastaDesc, #saladDesc, #quickDesc, #fleischDesc, #dipDesc, .pb-info-text { color: var(--atas-schrift-leise) !important; font-size: 14px !important; }
+/* Schließen-Kreuz als runder Knopf */
+.pizza-modal-card > span[onclick^="close"], .pasta-modal-card > span[onclick^="close"], .salad-modal-card > span[onclick^="close"],
+.quick-modal-card > span[onclick^="close"], .pb-modal-card > span[onclick^="close"], .fam-modal-card > span[onclick^="close"],
+#checkoutModal > div > span[onclick^="close"] {
+  position: absolute; top: 18px !important; right: 18px !important; z-index: 3; width: 36px; height: 36px; display: grid; place-items: center;
+  border: 1px solid var(--at-linie); border-radius: 50%; background: var(--atas-flaeche); color: var(--atas-schrift) !important;
+  font-size: 22px !important; line-height: 1 !important; }
+/* Größe */
+.size-selector { gap: 10px; margin: 10px 0 14px; }
+.size-btn { border: 1px solid var(--at-linie); border-radius: 10px; padding: 12px 8px; background: var(--atas-flaeche); color: var(--atas-schrift);
+  font: 600 15px/1.25 var(--at-sans); }
+.size-btn.active { background: #f3e1e0; color: #4a0c16; border-color: #8a1b28; box-shadow: inset 0 0 0 1px #8a1b28; }
+/* Auswahl im Gericht-Fenster (Fleisch, Soße, Beilage) */
+.opt-item { border-color: var(--at-linie); background: var(--atas-flaeche); }
+.opt-item.selected { background: #f3e1e0; border-color: #8a1b28; box-shadow: inset 0 0 0 1px #8a1b28; }
+/* Extras */
+#pizzaExtrasBox, #pastaExtrasBox, #saladExtrasBox, #pbExtrasBox, #famExtrasBox { border-top: 1px solid var(--at-linie); max-height: 32dvh; overscroll-behavior: contain; }
+.extra-item, .sal-extra-item, .piz-extra-item { padding: 11px 4px; border-bottom: 1px solid #e8dcc4; font-size: 15px; }
+.extra-item:hover, .sal-extra-item:hover, .piz-extra-item:hover { background: var(--atas-flaeche-2); }
+[class$="-modal-card"] input[type="checkbox"] { accent-color: #6d1220; width: 19px; height: 19px; }
+/* Tipp auf den Namen eines Extras: Bisher schaltete das <label> die Box um und das
+   onclick der Zeile gleich wieder zurück (zweimal = gar nicht). Das Label nimmt den
+   Tipp nicht mehr an, die Zeile schaltet einmal; die Box selbst bleibt klickbar. */
+.extra-item > label, .sal-extra-item > label { pointer-events: none; }
+.extra-item > label input, .sal-extra-item > label input { pointer-events: auto; }
+.price-section-header, .sal-price-header { background: var(--atas-flaeche-2); color: var(--atas-schrift-leise); letter-spacing: .06em; font-size: 12px; }
+[class$="-modal-card"] textarea { background: #fff !important; border: 1px solid #d3c2a2 !important; border-radius: 12px !important;
+  font: 15px/1.4 var(--at-sans) !important; color: var(--atas-schrift) !important; }
+.qty-btn { width: 32px; height: 32px; border-radius: 50%; border: 1px solid #9a7b62; background: transparent; color: var(--atas-schrift); font-size: 18px; cursor: pointer; }
+/* Hinzufügen: dunkler Knopf mit Preis rechts */
+.pizza-confirm-btn, .pasta-footer, .salad-footer-btn, .fam-footer-btn, [class$="-modal-card"] .pizza-footer {
+  background: var(--at-dunkel) !important; color: #f3ece0 !important; border-radius: 12px !important; padding: 15px 18px !important;
+  font: 600 16px/1.2 var(--at-sans) !important; display: flex !important; justify-content: space-between !important; align-items: center !important;
+  cursor: pointer; margin-top: 12px !important; }
+.pizza-confirm-btn:hover, .pasta-footer:hover, .salad-footer-btn:hover, .fam-footer-btn:hover, [class$="-modal-card"] .pizza-footer:hover { background: #000 !important; }
+#quickPriceDisplay { font: 700 20px/1.2 var(--at-sans) !important; color: var(--atas-schrift); margin: 4px 0 14px !important; }
+/* Warenkorb (Seitenleiste) */
+#mobileCartOverlay { background: rgba(29,11,16,.55) !important; }
+#mobileCartPanel { width: 100% !important; max-width: 420px !important; background: var(--atas-grund) !important; font-family: var(--at-sans);
+  box-shadow: -10px 0 40px rgba(29,11,16,.25) !important; }
+#mobileCartPanel > div:first-child { background: var(--atas-grund) !important; border-bottom: 1px solid var(--at-linie); padding: 18px 20px !important; }
+#mobileCartPanel > div:first-child span[onclick] { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--at-linie);
+  border-radius: 50%; font-size: 22px !important; }
+#mobileCartItems { background: var(--atas-flaeche); }
+#cart-summary-box { background: var(--atas-flaeche) !important; border-style: solid !important; font-size: 14px !important; }
+#mobileCartCheckoutBtn, #upsellModal button[onclick="proceedFromUpsell()"], #dankeCloseBtn {
+  background: var(--at-dunkel) !important; color: #f3ece0 !important; border-radius: 12px !important; font: 600 16px/1.2 var(--at-sans) !important; }
+/* Kasse */
+input[type="text"], input[type="tel"], input[type="email"], input[type="password"], input[type="number"], select, textarea {
+  background-color: #fff; color: var(--atas-schrift); }
+#checkoutModal input, #checkoutModal select, #checkoutModal textarea { background-color: #fff !important; border-color: #d3c2a2 !important; font-size: 15px; }
+#btn-bestellen:not(:disabled) { background: var(--at-dunkel) !important; color: #f3ece0 !important; }
+#btn-bestellen { border-radius: 12px !important; font: 600 16px/1.2 var(--at-sans) !important; }
+#final-summary { background: var(--atas-flaeche-2) !important; border-style: solid !important; }
+@media (min-width: 721px) {
+  #checkoutModal { align-items: center !important; padding: 20px !important; }
+  #checkoutModal > div { width: min(540px, 100%) !important; max-width: 540px !important; max-height: calc(100dvh - 40px) !important; padding: 28px !important; }
+}
+/* Handy: Produktfenster als Blatt von unten, „Hinzufügen“ bleibt sichtbar */
+@media (max-width: 720px) {
+  .pizza-modal-overlay, .pasta-modal-overlay, .salad-modal-overlay, .quick-modal-overlay, .pb-modal-overlay, .fam-modal-overlay {
+    align-items: flex-end !important; padding: 0 !important; overflow: hidden !important; }
+  .pizza-modal-card, .pasta-modal-card, .salad-modal-card, .quick-modal-card, .pb-modal-card, .fam-modal-card {
+    width: 100% !important; max-width: none !important; margin: 0 !important; max-height: 92dvh !important; overflow-y: auto !important;
+    border-radius: 20px 20px 0 0 !important; border-bottom: 0; padding: 22px 18px calc(16px + env(safe-area-inset-bottom)) !important;
+    display: block !important; overscroll-behavior: contain; }
+  #pizzaExtrasBox, #pastaExtrasBox, #saladExtrasBox, #pbExtrasBox, #famExtrasBox { max-height: none !important; overflow: visible !important; }
+  .pizza-confirm-btn, .pasta-footer, .salad-footer-btn, .fam-footer-btn, [class$="-modal-card"] .pizza-footer {
+    position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -10px 18px var(--atas-flaeche); }
+  .pizza-modal-card h2, .pasta-modal-card h2, .salad-modal-card h2, .quick-modal-card h2, .pb-modal-card h2, .fam-modal-card h2 { font-size: 20px !important; }
+  #checkoutModal > div { padding: 22px 18px 28px !important; }
+}
+/* Bei offenem Fenster (Gericht, Warenkorb, Kasse) läge die Warenkorb-Leiste unten am Handy
+   sonst über „Hinzufügen“ bzw. „Jetzt bestellen“. Der Preis steht im Fenster. */
+body.modal-open .mobile-cart-btn { display: none !important; }
+/* Plus im Warenkorb mit Rand, sonst auf der hellen Fläche kaum zu sehen. Nur Farbe;
+   die Texte und Skripte dahinter bleiben unverändert. */
+span[onclick^="artikelQtyChange"] { border: 1px solid var(--atas-rahmen); color: var(--atas-schrift) !important; }
+/* Hinweis „geschlossen“: auf Rot (Bestellsystem nicht verfügbar) helle Schrift */
+#atas-closed-banner[style*="var(--atas-rot)"] { color: #fff !important; }
+/* Hinweis „geschlossen“: Breite inkl. Innenabstand, sonst ragt er am Handy rechts aus dem Bild */
+#atas-closed-banner { box-sizing: border-box; }
+/* Der Hinweis ist ein Satz mit einem unterstrichenen Wort. Als Flex-Zeile zerfiel er am Handy
+   in drei Spalten; als Fließtext bricht er normal um. */
+#atas-closed-banner { display: block !important; line-height: 1.35; }
+/* Lieferung/Abholung im Warenkorb: Das Skript setzt die Farben fest auf das alte Gold.
+   Hier nur umgefärbt auf Bordeaux, das Skript bleibt unberührt. */
+#cart-btn-delivery[style*="background: rgb(232, 160, 32)"],
+#cart-btn-pickup[style*="background: rgb(232, 160, 32)"] { background: var(--atas-akzent) !important; color: var(--atas-auf-akzent) !important; }
+#cart-btn-delivery[style*="color: rgb(232, 160, 32)"],
+#cart-btn-pickup[style*="color: rgb(232, 160, 32)"] { background: var(--atas-flaeche) !important; color: var(--atas-akzent) !important; }
+/* Bausteine über der Karte (OPT:STIL) im Stil der Karte */
+.beliebt { margin-top: 34px; }
+.beliebt-titel { color: var(--atas-schrift); border-bottom: 0; padding-bottom: 0; margin: 0 0 14px;
+  font: 400 clamp(28px, 2.8vw, 38px)/1.1 var(--at-serif); letter-spacing: -.04em; }
+.beliebt-karte { border-color: var(--at-linie); background: var(--atas-flaeche); }
+.beliebt-karte:hover { background: var(--atas-flaeche-2); box-shadow: none; transform: none; }
+.beliebt-name { color: var(--atas-schrift); font-family: var(--at-sans); }
+.beliebt-nr { color: var(--atas-schrift-leise); background: none; padding: 0; font: 600 12px/1.2 var(--at-sans); letter-spacing: .03em; }
+.beliebt-preis { color: var(--atas-schrift); font-family: var(--at-sans); }
+.beliebt-plus { background: transparent; border: 1px solid #9a7b62; color: var(--atas-akzent); }
+.beliebt-karte:hover .beliebt-plus { background: var(--at-dunkel); border-color: var(--at-dunkel); color: #fff; transform: none; }
+.wie-letztes-mal { border-left-width: 1px; border-color: var(--at-linie); }
+.wlm-knopf { background: var(--at-dunkel); color: #f3ece0; font-family: var(--at-sans); }
+.wlm-knopf:hover { background: #000; }
+</style>
+
+<script>
+/* ═══ WARENKORB-ANZEIGE: Zahl und Summe im Kopf, in der Leiste und unten am Handy ═══
+   renderWarenkorb bleibt, wie es ist; danach wird nur die Anzeige nachgezogen. */
+(function() {
+  function euro(n) { return n.toFixed(2).replace('.', ',') + ' €'; }
+  function korbAnzeigen() {
+    var liste = (typeof warenkorb !== 'undefined' && Array.isArray(warenkorb)) ? warenkorb : [];
+    var zahl = 0, summe = 0;
+    liste.forEach(function(i) { zahl += (i.qty || 1); summe += (i.preis || 0); });
+    document.querySelectorAll('[data-korb-zahl]').forEach(function(e) { e.textContent = zahl; });
+    document.querySelectorAll('[data-korb-preis]').forEach(function(e) { e.textContent = euro(summe); });
+    document.body.classList.toggle('korb-voll', zahl > 0);
+  }
+  var alt = window.renderWarenkorb;
+  if (typeof alt === 'function') {
+    window.renderWarenkorb = function() {
+      var r = alt.apply(this, arguments);
+      korbAnzeigen();
+      return r;
+    };
+  }
+  document.readyState === 'loading'
+    ? document.addEventListener('DOMContentLoaded', korbAnzeigen)
+    : korbAnzeigen();
+})();
+
+/* ═══ FUSS ans Seitenende: Er steht im Quelltext zwischen den Fenstern und läge
+   sonst im Kasten der Karte (schmal, mit hellem Rand darunter). ═══ */
+(function() {
+  var fuss = document.querySelector('.seiten-fuss');
+  if (fuss) document.body.appendChild(fuss);
+})();
+
+/* ═══ LEISTE unter dem Hinweis „geschlossen“: Das Statusskript legt den Hinweis
+   (#atas-closed-banner) fest oben über die Seite. Die klebende Kategorie-Leiste
+   rückt dann um seine Höhe nach unten, statt darunter zu verschwinden; das
+   Kärtchen #atasEcke rückt mit (--hinweis-hoehe). ═══ */
+(function() {
+  var leiste = document.getElementById('catNavWrap');
+  if (!leiste || !('MutationObserver' in window)) return;
+  function anpassen() {
+    var hinweis = document.getElementById('atas-closed-banner');
+    var h = hinweis ? hinweis.offsetHeight : 0;
+    leiste.style.top = h ? h + 'px' : '';
+    document.documentElement.style.scrollPaddingTop = h ? (h + 72) + 'px' : '';
+    document.documentElement.style.setProperty('--hinweis-hoehe', h + 'px');
+    // Das Statusskript schiebt die Seite fest um 52 px nach unten; am Handy ist der
+    // Hinweis zweizeilig (gut 70 px) und deckte sonst Logo und Knöpfe im Kopf an.
+    if (h) document.body.style.paddingTop = h + 'px';
+  }
+  new MutationObserver(anpassen).observe(document.body, { childList: true });
+  window.addEventListener('resize', anpassen);
+  anpassen();
+})();
+
+/* ═══ BANNER: Bild unter jedem Kategorie-Titel ═══
+   Über die id der Überschrift, der erzeugte Kartenblock bleibt unberührt. Das große
+   Bild lädt erst, wenn die Kategorie in die Nähe des Sichtfelds kommt. Kategorien
+   ohne Eintrag hier (z. B. eine neue in menu.json) behalten den schlichten Titel. */
+(function() {
+  var MIT_BILD = ['mittagsangebote', 'kids', 'taschen', 'dueruem', 'teller', 'grillhaehnchen', 'lahmacun', 'pide',
+    'schnitzel', 'auflauf', 'pizza', 'calzone', 'pizzabroetchen', 'snacks', 'salat', 'extras', 'getraenke'];
+  var titel = Array.prototype.filter.call(document.querySelectorAll('h2.category-title[id]'), function(h) {
+    return MIT_BILD.indexOf(h.id) !== -1;
+  });
+  function laden(h) {
+    if (h.dataset.banner) return;
+    h.dataset.banner = '1';
+    h.style.setProperty('--banner', "url('img/kategorien/" + h.id + ".webp')");
+  }
+  titel.forEach(function(h) {
+    h.classList.add('mit-banner');
+  });
+  if (titel[0]) laden(titel[0]);      // das erste (Mittagsangebote) steht gleich unter der Leiste
+  if (!('IntersectionObserver' in window)) { titel.forEach(laden); return; }
+  var io = new IntersectionObserver(function(eintraege) {
+    eintraege.forEach(function(e) { if (e.isIntersecting) { laden(e.target); io.unobserve(e.target); } });
+  }, { rootMargin: '600px 0px' });
+  titel.forEach(function(h) { io.observe(h); });
+})();
 </script>
 
 </body>
