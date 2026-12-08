@@ -6,6 +6,7 @@ Gilt für `img/kategorien/` und `img/design/`.
 |---|---|
 | `img/kategorien/<kategorie-id>.webp` (17 Dateien, eine je Kategorie der Karte, je 1600 × 686) | am 08.12.2026 mit Higgsfield (GPT Image 2.6, 21:9, 2K, Qualität hoch) neu erzeugt, ohne Bildvorlage, nur nach Beschreibung des Gerichts laut Karte. Ein Stil für alle: dunkler Stein, bordeauxrote Serviette, keine Marken, keine Schrift. Originale (2688 × 1152 PNG) nicht im Repo. `pizzabroetchen.webp` ist die zweite Fassung (Auftrag `836900ae`), die erste (`576cea1e`) zeigte Schinkenwürfel und wird nicht benutzt. |
 | `img/design/titel-doenerspiess.webp` (1920 × 1086) und `img/design/titel-doenerspiess-960.webp` (960 × 543) | am 08.12.2026 mit Higgsfield (GPT Image 2.6, 16:9, 2K) neu erzeugt. Motiv wie auf der Titelseite der gedruckten Karte: Dönerspieß, ein Messer schneidet. Auftrag `4f87d5b9`. |
+| `img/design/titel-doenerspiess-1200.jpg` (1200 × 630) | am 08.12.2026 aus `titel-doenerspiess.webp` geschnitten, kein neues Bild. Vorschaubild für Google und Link-Vorschauen (`seo.bild` in `stammdaten.json`). Das Kennzeichen „KI-Beispielbild“ steht fest im Bild unten rechts, weil dort kein Text der Seite danebensteht. |
 | `img/logo.png` (Creme) und `img/logo-bordeaux.png` (Bordeaux), je 723 × 441 | von der Titelseite der gedruckten Karte (`ATAS.pdf`, Seite 1) freigestellt, kein neues Bild |
 
 ## Higgsfield-Aufträge der Kategoriebilder
@@ -34,4 +35,27 @@ Alle diese Bilder sind KI-Beispielbilder. Die Seite kennzeichnet sie („KI-Beis
 Titelbild und an jedem Kategorie-Band, dazu der Satz „Die Bilder sind KI-Beispiele. Das Gericht
 kann anders aussehen.“ über der Karte und im Fuß).
 
-Lizenzlage der KI-Bilder: nicht weiter geprüft.
+## Kennzeichen in der Datei
+
+Jede Bilddatei in `img/kategorien/` und `img/design/` trägt seit dem 08.12.2026 zusätzlich ein
+maschinenlesbares Kennzeichen: XMP mit `Iptc4xmpExt:DigitalSourceType` =
+`http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia` (der IPTC-Wert für
+„vollständig von KI erzeugt“). `test/nachbesserung-2026-12.test.js` prüft das bei jedem Lauf.
+Wer ein Bild neu exportiert oder ersetzt, muss das Kennzeichen wieder setzen, zum Beispiel:
+
+    webpmux -set xmp ki.xmp bild.webp -o bild.webp      (WebP)
+    magick bild.jpg -profile xmp:ki.xmp bild.jpg        (JPG)
+
+## Rechte an den KI-Bildern (Stand 08.12.2026, keine Rechtsberatung)
+
+- Higgsfield beansprucht laut Nutzungsbedingungen (higgsfield.ai/terms, Stand 23.10.2026, Ziffer 4.4)
+  kein Eigentum an den erzeugten Bildern; gewerbliche Nutzung ist nicht eingeschränkt.
+- Der Nutzer versichert, dass seine Inhalte keine Rechte Dritter verletzen (Ziffer 4.2). Dass
+  Higgsfield keine Gewähr für die Bilder gibt und die Rechteklärung beim Nutzer liegt (Ziffer 13),
+  ist nur aus einer Zusammenfassung der Seite bekannt, nicht am Wortlaut geprüft.
+- Higgsfield darf Eingaben und Bilder zum Training verwenden (Ziffer 4.4).
+- Nach deutschem Recht sind rein KI-erzeugte Bilder voraussichtlich nicht urheberrechtlich
+  geschützt. Der Laden kann das Kopieren also wohl nicht verbieten.
+- In den Bildern sind keine Marken, Logos, Verpackungen und keine Personen zu sehen (Sichtprüfung
+  08.12.2026). Am Titelbild ist nur eine Hand am Messer zu sehen.
+- Ausführlich mit Quellen: Second Brain, `wiki/themen/ki-bilder-rechte.md`.

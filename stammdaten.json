@@ -40,9 +40,11 @@
     { "ort": "Vellern", "mbw": 30, "gebuehr": 3 }
   ],
   "abholung": true,
-  "_seo": "Für seo-einsetzen.js (Titel, Beschreibung, Restaurant-Angaben für Google). kueche: Hauptgruppen der Karte (Menue/menu.json), die erste steht im Titel. Ein Foto für Vorschaubilder (og:image) gibt es im Repo nicht, darum fehlt seo.bild. Ein Logo als Datei gibt es auch nicht (Kopf der Seite ist Text), darum zeigen die App-Symbole von app-symbole.py den Anfangsbuchstaben auf palette.akzent. Die Nummer im Impressum (formal keine USt-IdNr.) geht nirgends in die Google-Angaben. Fehlt ein Wert oder beginnt er mit FEHLT_, lässt der Generator die Angabe weg und meldet es.",
+  "_seo": "Für seo-einsetzen.js (Titel, Beschreibung, Restaurant-Angaben für Google). kueche: Hauptgruppen der Karte (Menue/menu.json), die erste steht im Titel. bild: Vorschaubild für Google und Link-Vorschauen (og:image), seit 12/2026 das Titelbild als JPG 1200 × 630 mit festem Kennzeichen „KI-Beispielbild“. logo_suche: Logo für die Restaurant-Angaben (JSON-LD), Bordeaux auf durchsichtig, damit es auf Weiß sichtbar ist; freiwillig. Bewusst nicht seo.logo: Den Schlüssel liest werbung-server.js für die Seiten des Servers, und der Server liefert keine Dateien aus. Die App-Symbole von app-symbole.py zeigen weiter den Anfangsbuchstaben auf palette.akzent. Die Nummer im Impressum (formal keine USt-IdNr.) geht nirgends in die Google-Angaben. Fehlt ein Wert oder beginnt er mit FEHLT_, lässt der Generator die Angabe weg und meldet es.",
   "seo": {
-    "kueche": ["Döner", "Pizza", "Pide", "Lahmacun"]
+    "kueche": ["Döner", "Pizza", "Pide", "Lahmacun"],
+    "bild": "img/design/titel-doenerspiess-1200.jpg",
+    "logo_suche": "img/logo-bordeaux.png"
   },
   "_palette": "Von der neuen gedruckten Karte vom 30.09.2026 abgenommen (PDF 'ATAS TEMP new Layout'), ersetzt die bisherige dunkle Gold/Orange-Palette: helles warmes Beige als Grund, dunkles Bordeaux/Weinrot fuer Kategorieueberschriften, Preise und das Kontakt-Panel, Creme fuer die Schrift auf dem Bordeaux. Hex-Werte sind aus dem PDF-Text abgeschaetzt, nicht pixelgenau abgetastet - nach dem Lauf von erscheinungsbild.js per Screenshot gegen das PDF gegengeprueft (Kontraste bestehen alle die 4.5:1/3:1-Schwellen).",
   "_palette_stand": "Seit dem neuen Erscheinungsbild (Entwurf V4, Dezember 2026): Beige als Grund heller gezogen, damit es auf grossen Flaechen nicht gelb und dunkel wirkt; Akzent bleibt Bordeaux. Dunkler Kopf und Fuss (Bordeaux-Schwarz #1d0b10, Creme, Sand) stehen fest im Block design-atas von index.html. Die bisherigen Werte: grund #e6d6b8, flaeche #f1e5c9, flaeche_2 #dcc9a0, rahmen #b99a68.",

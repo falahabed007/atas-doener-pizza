@@ -38,7 +38,9 @@ test('Kopf: Titelbild Dönerspieß als Standbild (zwei Größen, lädt zuerst), 
   assert.match(index, /<p class="hero-zeile"><span aria-hidden="true"><\/span>ATAS · Nordstr\. 45a · 59269 Beckum<\/p>/);
   assert.match(index, /<h1 id="hero-titel">Döner &amp; Pizza<br><em>in Beckum\.<\/em><\/h1>/);
   assert.equal((index.match(/<h1\b/g) || []).length, 1);
-  assert.doesNotMatch(index, /Halal/i);   // steht auf der gedruckten Karte, nicht auf der Seite
+  // „Halal Food“ steht auf der gedruckten Karte und seit 12/2026 auch im Kopf und im Fuß (Abed, 08.12.2026)
+  assert.match(index, /<p class="hero-halal"><span>Halal Food<\/span><\/p>/);
+  assert.match(index, /&middot; Halal Food &middot; Made by /);
 });
 
 test('Kopf behält Konto-Knopf (mit Punkt) und Warenkorb; alter Kopf, Hero und Info-Block sind weg', () => {

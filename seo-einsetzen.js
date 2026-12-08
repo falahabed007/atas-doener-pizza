@@ -147,6 +147,13 @@ function erzeugen({ stamm, oeffnungszeiten = null, html = '', dateiDa = () => tr
   const ld = { '@context': 'https://schema.org', '@type': 'Restaurant', name };
   if (url) { ld['@id'] = url + '#restaurant'; ld.url = url; }
   if (bildUrl) ld.image = bildUrl;
+  // Logo für die Restaurant-Angaben (schema.org "logo"): freiwillig, nur wenn die Datei im Repo liegt.
+  // Eigener Schlüssel logo_suche – seo.logo gehört den Seiten des Servers (werbung-server.js),
+  // und der liefert keine Dateien aus.
+  if (!fehlt(seo.logo_suche) && url) {
+    if (dateiDa(seo.logo_suche)) ld.logo = url + seo.logo_suche.replace(/^\/+/, '');
+    else offen.push('seo.logo_suche (Datei fehlt: ' + seo.logo_suche + ')');
+  }
   if (merke('telefon_href', s.telefon_href)) ld.telephone = s.telefon_href.trim();
   const adresse = { '@type': 'PostalAddress' };
   if (merke('strasse', s.strasse)) adresse.streetAddress = s.strasse.trim();
