@@ -6593,6 +6593,11 @@ body.modal-open {
     });
   }
 </script>
+<!-- OPT:ZURUECK – „Zurück“ schließt das oberste Fenster (Warenkorb, Kasse, Auswahl), die Seite bleibt offen -->
+<script src="zurueck.js"></script>
+<script>
+  if (window.Zurueck) Zurueck.starten();
+</script>
 
 <script>
   // Kleiner Punkt am Konto-Knopf, wenn ein Kunde angemeldet ist
